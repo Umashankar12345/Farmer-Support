@@ -131,7 +131,11 @@ const Navbar = () => {
             <span className="text-xl">☰</span>
           </button>
           <div className="top-brand cursor-pointer" onClick={() => navigate('/')}>
-            🌾 DIGITAL KRISHI
+            <span className="top-brand-emblem">🇮🇳</span>
+            <div className="top-brand-text">
+              <span className="top-brand-title">Digital Krishi Officer</span>
+              <span className="top-brand-sub">Indian Agriculture &amp; Smart Kisan Portal • भारतीय कृषि सेवा</span>
+            </div>
           </div>
         </div>
 

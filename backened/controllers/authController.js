@@ -81,11 +81,12 @@ exports.verifyOTP = async (req, res) => {
 // Simulated Google Login for demo
 exports.googleLoginSim = async (req, res) => {
   try {
-    const { email, firstName = 'Google', lastName = 'User' } = req.body;
-    
-    if (!email) {
-      return res.status(400).json({ error: 'Email is required' });
-    }
+    const {
+      email = `google_${Date.now()}@farmer.support`,
+      firstName = 'Google',
+      lastName = 'User',
+      role = 'Farmer'
+    } = req.body || {};
 
     let user = await User.findOne({ email });
     if (!user) {
@@ -95,8 +96,8 @@ exports.googleLoginSim = async (req, res) => {
         email,
         phone: `GOOG-${Date.now()}`,
         password: 'google-login-placeholder',
-        role: 'Farmer',
-        registrationNo: `FS-${Date.now()}`
+        role: role || 'Farmer',
+        registrationNo: `FS-GOOG-${Date.now()}`
       });
     }
 

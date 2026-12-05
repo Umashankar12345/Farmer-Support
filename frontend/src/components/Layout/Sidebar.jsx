@@ -1,11 +1,28 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { TRANSLATIONS } from '../../constants/translations';
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [lang, setLang] = useState(localStorage.getItem('krishi_lang') || 'en');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null);
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    setOpenMenu(null);
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleStorage = () => {
@@ -84,9 +101,13 @@ const Sidebar = () => {
   ];
 
   const handleLogout = () => {
-    localStorage.clear();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('krishi_jwt');
+    localStorage.removeItem('guest_mode');
+    localStorage.removeItem('user_role');
     setMobileOpen(false);
-    navigate('/login');
+    navigate('/welcome');
   };
 
   const getFarmerName = () => {
@@ -187,12 +208,103 @@ const Sidebar = () => {
     </div>
   );
 
+  const topNavGroups = [
+    {
+      id: 'alerts',
+      label: t.alertsTools || 'Alerts & Tools',
+      icon: '🌦️',
+      items: sections[1].items
+    },
+    {
+      id: 'analytics',
+      label: t.analytics || 'Analytics',
+      icon: '📊',
+      items: sections[2].items
+    },
+    {
+      id: 'advanced',
+      label: t.advanced || 'Smart Features',
+      icon: '🌱',
+      items: sections[3].items
+    },
+    {
+      id: 'support',
+      label: t.support || 'Support & Admin',
+      icon: '🏛️',
+      items: [...sections[4].items, ...sections[5].items]
+    }
+  ];
+
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
-      <aside className="hidden md:flex w-64 bg-white h-screen border-r border-slate-200 flex-col sticky top-0 overflow-y-auto pt-2 z-30 shadow-sm">
-        {sidebarContent}
-      </aside>
+      {/* Professional Desktop Top Navigation Bar */}
+      <nav className="top-nav-bar hidden md:flex" ref={navRef} aria-label="Primary Navigation">
+        <div className="top-nav-links">
+          {sections[0].items.map((item, idx) => (
+            <NavLink
+              key={idx}
+              to={item.path}
+              end={item.path === '/'}
+              className={({ isActive }) => `top-nav-link ${isActive ? 'active' : ''}`}
+            >
+              <span>{item.icon}</span>
+              <span>{item.name}</span>
+            </NavLink>
+          ))}
+
+          {topNavGroups.map((group) => {
+            const isGroupActive = group.items.some((it) => location.pathname === it.path);
+            const isOpen = openMenu === group.id;
+            return (
+              <div key={group.id} className="top-nav-group">
+                <button
+                  type="button"
+                  onClick={() => setOpenMenu(isOpen ? null : group.id)}
+                  className={`top-nav-link ${isGroupActive ? 'active' : ''}`}
+                  aria-expanded={isOpen}
+                >
+                  <span>{group.icon}</span>
+                  <span>{group.label}</span>
+                  <span className={`top-nav-caret ${isOpen ? 'open' : ''}`}>▾</span>
+                </button>
+
+                {isOpen && (
+                  <div className="top-nav-dropdown">
+                    {group.items.map((item, i) => (
+                      <NavLink
+                        key={i}
+                        to={item.path}
+                        onClick={() => setOpenMenu(null)}
+                        className={({ isActive }) => `top-nav-dropdown-item ${isActive ? 'active' : ''}`}
+                      >
+                        <span className="text-base">{item.icon}</span>
+                        <span>{item.name}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="top-nav-right">
+          <div className="top-nav-farmer-pill" title={t.partner}>
+            <span className="top-nav-farmer-avatar">👨‍🌾</span>
+            <span className="top-nav-farmer-name">{getFarmerName()}</span>
+            <span className="top-nav-online-dot"></span>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="top-nav-logout-btn"
+            title={t.logout}
+          >
+            <span>🚪</span>
+            <span>{t.logout}</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Mobile Slide-over Drawer */}
       {mobileOpen && (

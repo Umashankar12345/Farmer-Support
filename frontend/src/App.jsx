@@ -78,6 +78,7 @@ function App() {
         <Route path="/offline" element={<ProtectedRoute><OfflineMode /></ProtectedRoute>} />
         <Route path="/pest" element={<ProtectedRoute><PestAlertPage /></ProtectedRoute>} />
         <Route path="/disease" element={<ProtectedRoute><DiseaseDetectorPage /></ProtectedRoute>} />
+        <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" />} />

@@ -41,7 +41,9 @@ export const apiRequest = async (endpoint, method = 'GET', data = null) => {
     }
     
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      const isAuthEndpoint = endpoint.startsWith('/auth/');
+      const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/signup';
+      if ((response.status === 401 || response.status === 403) && !isAuthEndpoint && !isAuthPage) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         localStorage.removeItem('krishi_jwt');
@@ -65,7 +67,7 @@ export const authAPI = {
   login: (credentials) => apiRequest('/auth/login', 'POST', credentials),
   sendOTP: (phoneData) => apiRequest('/auth/send-otp', 'POST', phoneData),
   verifyOTP: (otpData) => apiRequest('/auth/verify-otp', 'POST', otpData),
-  googleLogin: () => apiRequest('/auth/google', 'POST'),
+  googleLogin: (data = {}) => apiRequest('/auth/google', 'POST', data),
   githubLogin: (data = {}) => apiRequest('/auth/github', 'POST', data),
 };
 

@@ -533,9 +533,13 @@ export default function DigitalKrishiDashboard() {
       {/* ── 1. HEADER & CONTROLS ── */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-orange-50 via-emerald-50 to-green-100 border border-emerald-300 text-emerald-900 text-xs font-extrabold mb-2 shadow-sm">
+            <span>🇮🇳</span>
+            <span>Indian Agriculture &amp; Smart Kisan Portal • eNAM • PM-KISAN • IMD</span>
+          </div>
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
                 {greetingText}
               </h1>
               <button
