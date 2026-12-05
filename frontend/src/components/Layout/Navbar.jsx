@@ -49,6 +49,23 @@ const Navbar = () => {
   const [tickerIndex, setTickerIndex] = useState(0);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [tickers, setTickers] = useState(getLocationTickers);
+  const [installPrompt, setInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -145,8 +162,19 @@ const Navbar = () => {
           <span className="truncate">{tickers[tickerIndex] || tickers[0] || '🌾 Digital Krishi System Active'}</span>
         </div>
 
-        {/* Right: Real Date/Time + Notifications + User Avatar */}
+        {/* Right: Install App + Real Date/Time + Notifications + User Avatar */}
         <div className="top-right">
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={handleInstallApp}
+              className="android-install-btn"
+              title="Install Digital Krishi Android App"
+            >
+              <span>📲</span>
+              <span className="hidden sm:inline">Install App</span>
+            </button>
+          )}
           <div className="top-time">
             <div className="t1">{formatTime(time)}</div>
             <div className="t2">{formatDate(time)}</div>

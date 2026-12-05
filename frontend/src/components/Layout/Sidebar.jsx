@@ -321,6 +321,34 @@ const Sidebar = () => {
           </div>
         </div>
       )}
+
+      {/* Android-style Bottom Navigation Bar (Mobile) */}
+      <nav className="android-bottom-nav md:hidden" aria-label="Mobile Bottom Navigation">
+        <NavLink to="/" end className={({ isActive }) => `android-nav-tab ${isActive ? 'active' : ''}`}>
+          <span className="android-nav-ic">🏠</span>
+          <span>Home</span>
+        </NavLink>
+        <NavLink to="/query" className={({ isActive }) => `android-nav-tab ${isActive ? 'active' : ''}`}>
+          <span className="android-nav-ic">🤖</span>
+          <span>AI</span>
+        </NavLink>
+        <NavLink to="/farms" className={({ isActive }) => `android-nav-tab ${isActive ? 'active' : ''}`}>
+          <span className="android-nav-ic">🚜</span>
+          <span>Farms</span>
+        </NavLink>
+        <NavLink to="/weather" className={({ isActive }) => `android-nav-tab ${isActive ? 'active' : ''}`}>
+          <span className="android-nav-ic">🌦️</span>
+          <span>Weather</span>
+        </NavLink>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="android-nav-tab"
+        >
+          <span className="android-nav-ic">☰</span>
+          <span>More</span>
+        </button>
+      </nav>
     </>
   );
 };

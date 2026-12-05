@@ -54,6 +54,28 @@ app.use("/api/market-prices", require("./routes/marketPricesRoutes"));
 app.use("/api/financials", require("./routes/financialRoutes"));
 app.use("/api/satellite", require("./routes/satelliteRoutes"));
 app.use("/api/journey", require("./routes/journeyRoutes"));
+
+// JalRakshak Smart Irrigation Advisor endpoint
+app.post('/api/irrigation/advise', (req, res) => {
+  const { rain_probability = 72, crop_stage = 'Vegetative', soil_type = 'Alluvial Loam' } = req.body || {};
+  const rainPct = Number(rain_probability) || 0;
+  let threshold = 60;
+  if (crop_stage === 'Flowering' || crop_stage === 'Grain Filling') threshold += 10;
+  if (soil_type === 'Sandy Loam') threshold += 10;
+  if (soil_type === 'Clay Loam') threshold -= 10;
+
+  let decision = 'IRRIGATE';
+  let advisory = `Rain probability (${rainPct}%) is low for ${crop_stage} stage in ${soil_type}. Irrigate normally during the 02:00 AM – 06:00 AM power window.`;
+  if (rainPct >= threshold) {
+    decision = 'SKIP';
+    advisory = `${rainPct}% rain expected. Skip tonight's 2:00 AM tube-well cycle for ${crop_stage} stage (${soil_type}) to save diesel and groundwater.`;
+  } else if (rainPct >= threshold - 25) {
+    decision = 'BUFFER';
+    advisory = `Moderate ${rainPct}% rain chance for ${crop_stage} stage (${soil_type}). Run a 50% light buffer irrigation (2 hrs) during the 2:00 AM slot.`;
+  }
+
+  res.json({ success: true, decision, advisory, rain_probability: rainPct, crop_stage, soil_type });
+});
 // Serve static files (uploads and dist)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(express.static(path.join(__dirname, '../frontend/dist')));

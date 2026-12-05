@@ -35,6 +35,8 @@ exports.getFarmerPortfolio = async (req, res) => {
         areaAcres: (field.areaHectares * 2.47105).toFixed(1),
         currentCrop: field.cropName,
         cropStage: getCropStage(field.sowingDate),
+        soilType: field.soilType || 'Loamy',
+        irrigationType: field.irrigationType || 'Rainfed',
         lastTested: field.lastSoilTestDate ? field.lastSoilTestDate.toISOString().split('T')[0] : 'Not Tested',
         soilMetrics: {
           N: mapSoilLevelToNumber(field.lastSoilTestResults?.nitrogen),
@@ -46,14 +48,17 @@ exports.getFarmerPortfolio = async (req, res) => {
       };
     });
 
-    let soilTrends = [
-      { month: "Jan", N: 40, P: 25, K: 30, targetN: 60, targetP: 30, targetK: 40, ph: 6.2, targetPh: 6.5, moisture: 30, targetMoisture: 40 },
-      { month: "Feb", N: 52, P: 28, K: 32, targetN: 60, targetP: 30, targetK: 40, ph: 6.4, targetPh: 6.5, moisture: 35, targetMoisture: 40 },
-      { month: "Mar", N: 60, P: 35, K: 38, targetN: 60, targetP: 30, targetK: 40, ph: 6.5, targetPh: 6.5, moisture: 45, targetMoisture: 40 },
-      { month: "Apr", N: 70, P: 40, K: 36, targetN: 60, targetP: 30, targetK: 40, ph: 6.6, targetPh: 6.5, moisture: 38, targetMoisture: 40 },
-      { month: "May", N: 65, P: 38, K: 35, targetN: 60, targetP: 30, targetK: 40, ph: 6.7, targetPh: 6.5, moisture: 32, targetMoisture: 40 },
-      { month: "Jun", N: 75, P: 42, K: 40, targetN: 60, targetP: 30, targetK: 40, ph: 6.8, targetPh: 6.5, moisture: 40, targetMoisture: 40 }
-    ];
+    const soilTrends = farms
+      .filter((f) => f.lastTested !== 'Not Tested')
+      .map((f) => ({
+        month: f.name,
+        N: f.soilMetrics.N,
+        P: f.soilMetrics.P,
+        K: f.soilMetrics.K,
+        targetN: 60,
+        targetP: 30,
+        targetK: 40
+      }));
 
     const actionableTasks = [];
     fields.forEach((field, index) => {
