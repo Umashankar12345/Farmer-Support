@@ -1,0 +1,20 @@
+Title: Indian Government Agricultural Schemes Reference
+Source: Ministry of Agriculture & Farmers Welfare (agricoop.nic.in / pmkisan.gov.in / pmfby.gov.in)
+
+1. PM-KISAN (Pradhan Mantri Kisan Samman Nidhi):
+- Benefit: Rs 6,000 per year in three equal installments of Rs 2,000 every 4 months via Direct Benefit Transfer (DBT).
+- Eligibility: Landholding farmer families (subject to exclusion criteria for institutional landholders, income tax payers, and constitutional post holders).
+- Official portal: https://pmkisan.gov.in
+
+2. PMFBY (Pradhan Mantri Fasal Bima Yojana):
+- Benefit: Crop insurance coverage against natural calamities, pests, and diseases.
+- Farmer premium share: Up to 2% for Kharif, 1.5% for Rabi, and 5% for annual commercial/horticultural crops (subject to state notification).
+- Official portal: https://pmfby.gov.in
+
+3. Soil Health Card Scheme:
+- Benefit: Free soil nutrient testing (12 parameters including N, P, K, pH, EC, OC, and micronutrients) and crop-wise fertilizer recommendations.
+- Official portal: https://soilhealth.dac.gov.in
+
+4. Kisan Credit Card (KCC):
+- Benefit: Short-term working capital credit for cultivation, post-harvest, and allied activities at subsidized interest rates through banks.
+- Official portal: https://www.myscheme.gov.in

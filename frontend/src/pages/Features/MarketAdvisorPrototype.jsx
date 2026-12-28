@@ -24,6 +24,7 @@ const MarketAdvisorPrototype = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Signup failed');
+      if (data.token) localStorage.setItem('token', data.token);
       setUser(data.user);
       setStep('chat');
     } catch (err) {
@@ -45,6 +46,7 @@ const MarketAdvisorPrototype = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Login failed');
+      if (data.token) localStorage.setItem('token', data.token);
       setUser(data.user);
       setStep('chat');
     } catch (err) {
@@ -59,9 +61,13 @@ const MarketAdvisorPrototype = () => {
     setLoading(true);
     setResponse(null);
     try {
+      const token = localStorage.getItem('token') || localStorage.getItem('krishi_jwt');
       const res = await fetch('/api/prototype/ask', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ phone: user.phone, question, commodity: 'Wheat', quantity: 50 })
       });
       const data = await res.json();

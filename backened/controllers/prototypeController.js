@@ -14,8 +14,16 @@
 // in production this would be a real database (Postgres/MongoDB).
 
 const axios = require("axios");
+const jwt = require("jsonwebtoken");
 const User = require('../models/User');
 const { getMandiPriceWithFallback } = require("../services/mandiPriceService");
+
+const signPrototypeToken = (user) =>
+  jwt.sign(
+    { id: user._id, role: user.role || 'Farmer' },
+    process.env.JWT_SECRET || 'secret_key',
+    { expiresIn: '30d' }
+  );
 
 // ---------------------------------------------------------------
 // 1. Database Model Integration
@@ -52,31 +60,39 @@ const MANDI_LIST = [
 //    lat/lon, using a real free API (no hardcoded village list).
 // ---------------------------------------------------------------
 async function geocodeLocation(placeName) {
-  const url = "https://nominatim.openstreetmap.org/search";
+  try {
+    const url = "https://nominatim.openstreetmap.org/search";
+    const response = await axios.get(url, {
+      params: { q: `${placeName}, India`, format: "json", limit: 1 },
+      headers: { "User-Agent": "DigitalKrishiOfficer/1.0" },
+      timeout: 6000,
+    });
+    if (response.data && response.data.length > 0) {
+      const result = response.data[0];
+      return {
+        lat: parseFloat(result.lat),
+        lon: parseFloat(result.lon),
+        matchedName: result.display_name,
+      };
+    }
+  } catch (err) {
+    // Fallback to Open-Meteo Geocoding API if Nominatim blocks or times out
+  }
 
-  const response = await axios.get(url, {
-    params: {
-      q: `${placeName}, India`,
-      format: "json",
-      limit: 1,
-    },
-    headers: {
-      // Nominatim's usage policy requires a descriptive User-Agent
-      "User-Agent": "DigitalKrishiApp/1.0 (contact: your-email@example.com)",
-    },
+  const omRes = await axios.get("https://geocoding-api.open-meteo.com/v1/search", {
+    params: { name: placeName, count: 1, countryCode: "IN" },
+    timeout: 6000,
   });
-
-  if (!response.data || response.data.length === 0) {
+  const hit = omRes.data?.results?.[0];
+  if (!hit) {
     throw new Error(
       `Could not find location "${placeName}". Please check the spelling or try a nearby town name.`
     );
   }
-
-  const result = response.data[0];
   return {
-    lat: parseFloat(result.lat),
-    lon: parseFloat(result.lon),
-    matchedName: result.display_name,
+    lat: parseFloat(hit.latitude),
+    lon: parseFloat(hit.longitude),
+    matchedName: [hit.name, hit.admin1, hit.country].filter(Boolean).join(", "),
   };
 }
 
@@ -158,31 +174,43 @@ exports.signupFarmer = async (req, res) => {
       await user.save();
     }
 
-    res.json({ message: "Signup successful", user });
+    const token = signPrototypeToken(user);
+    res.json({ message: "Signup successful", token, user });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 };
 
 exports.loginFarmer = async (req, res) => {
-  const { phone } = req.body;
+  const { phone } = req.body || {};
+  if (!phone) {
+    return res.status(400).json({ error: "Phone number is required." });
+  }
   try {
     const user = await User.findOne({ phone });
     if (!user) {
       return res.status(404).json({ error: "User not found." });
     }
-    res.json({ message: "Login successful", user });
+    const token = signPrototypeToken(user);
+    res.json({ message: "Login successful", token, user });
   } catch (err) {
     res.status(500).json({ error: 'Database error' });
   }
 };
 
 exports.askQuestion = async (req, res) => {
-  const { phone, question, commodity = "Wheat", quantity = 50 } = req.body;
+  const { question, commodity = "Wheat", quantity = 50 } = req.body || {};
+  const allowedRoles = ['Farmer', 'Expert', 'Officer', 'Dealer', 'Visitor'];
 
-  const user = await User.findOne({ phone });
-  if (!user || !user.coordinates || !user.coordinates.lat) {
-    return res.status(401).json({ error: "Unauthorized or missing location data. Please login or signup again." });
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(401).json({ error: "Unauthorized user. Please login again." });
+  }
+  if (!allowedRoles.includes(user.role)) {
+    return res.status(403).json({ error: "Forbidden: insufficient role permissions." });
+  }
+  if (!user.coordinates || !user.coordinates.lat) {
+    return res.status(400).json({ error: "Missing location coordinates. Please complete prototype signup with your village." });
   }
 
   const executionLog = [];

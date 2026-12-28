@@ -1,10 +1,12 @@
 // Automatically determine the correct API URL based on environment
 let API_URL = import.meta.env.VITE_API_URL || '/api';
 
+const isNativeCapacitor = typeof window !== 'undefined' && (window.location.protocol === 'capacitor:' || window.Capacitor?.isNativePlatform?.());
+
 if (window.location.protocol === 'file:') {
   API_URL = 'http://localhost:5001/api';
-} else if (!import.meta.env.VITE_API_URL && (window.location.hostname.includes('github.io') || window.location.hostname.includes('vercel.app'))) {
-  // Fallback for static hosting if no env var is set
+} else if (!import.meta.env.VITE_API_URL && (isNativeCapacitor || window.location.hostname.includes('github.io') || window.location.hostname.includes('vercel.app'))) {
+  // Fallback for native Capacitor Android or static hosting if no env var is set
   API_URL = 'https://farmer-support-backend.onrender.com/api';
 }
 

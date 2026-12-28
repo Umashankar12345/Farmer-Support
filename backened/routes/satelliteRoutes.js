@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { getNdviData } = require('../controllers/satelliteController');
+const { verifyJWT } = require('../middleware/auth');
+const { registerPolygon, getNdviData } = require('../controllers/satelliteController');
 
-router.get('/ndvi/:farmId', getNdviData);
+router.post('/polygons', verifyJWT, registerPolygon);
+router.get('/ndvi/:farmId', verifyJWT, getNdviData);
 
 module.exports = router;

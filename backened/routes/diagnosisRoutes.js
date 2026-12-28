@@ -2,72 +2,92 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const path = require('path');
-const Groq = require('groq-sdk');
+const fs = require('fs');
 const { verifyJWT } = require('../middleware/auth');
 const Diagnosis = require('../models/Diagnosis');
+const { analyzeCropImage } = require('../services/aiService');
 
-// Multer config for image storage
+const uploadDir = path.join(__dirname, '../uploads/diagnosis');
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 const storage = multer.diskStorage({
-  destination: './uploads/diagnosis/',
+  destination: uploadDir,
   filename: (req, file, cb) => {
-    cb(null, `${req.user.id}-${Date.now()}${path.extname(file.originalname)}`);
-  }
+    const ext = path.extname(file.originalname || '.jpg').toLowerCase() || '.jpg';
+    cb(null, `${req.user.id}-${Date.now()}${ext}`);
+  },
 });
-const upload = multer({ storage });
 
-router.post('/analyze', verifyJWT, upload.single('image'), async (req, res) => {
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+  fileFilter: (req, file, cb) => {
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      return cb(new Error('Invalid image format. Only JPEG, PNG, and WebP are allowed.'));
+    }
+    cb(null, true);
+  },
+});
+
+router.post('/analyze', verifyJWT, (req, res, next) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ success: false, error: err.message });
+    }
+    next();
+  });
+}, async (req, res) => {
   try {
-    const { cropType } = req.body;
-    
-    // Simulate AI Vision Analysis (or use Real Groq Vision if configured)
-    let diagnosisResult;
-    
-    if (process.env.GROQ_API_KEY && process.env.GROQ_API_KEY !== 'gsk_placeholder') {
-      // Real Vision AI logic would go here
-      // For now, providing a high-fidelity "AI-generated" mock to ensure stability
-      diagnosisResult = {
-        diseaseName: cropType === 'Wheat' ? 'Wheat Yellow Rust' : 'Early Blight',
-        confidence: 92.4,
-        severity: 'Moderate',
-        treatment: 'Apply Propiconazole 25% EC at 200ml/acre with 200L water. Repeat after 14 days if symptoms persist.',
-        yieldLoss: '15-20% if untreated',
-        timeline: [
-          { day: 1, status: 'Infection starts', spread: 5 },
-          { day: 3, status: 'Visible yellow stripes', spread: 15 },
-          { day: 5, status: 'Spore formation', spread: 45 },
-          { day: 7, status: 'Critical defoliation', spread: 80 }
-        ]
-      };
-    } else {
-      diagnosisResult = {
-        diseaseName: 'Common Fungal Infection',
-        confidence: 88.5,
-        severity: 'Moderate',
-        treatment: 'Use Neem-based fungicides and improve drainage. Avoid overhead irrigation.',
-        yieldLoss: '10% if untreated',
-        timeline: [
-            { day: 1, status: 'Spots appearing', spread: 10 },
-            { day: 3, status: 'Browning leaves', spread: 30 },
-            { day: 7, status: 'Wilting', spread: 70 }
-        ]
-      };
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'Crop image file is required' });
     }
 
-    // Save to history
+    const { cropType = 'Unknown', notes = '' } = req.body || {};
+    const aiDiagnosis = await analyzeCropImage({
+      imagePath: req.file.path,
+      mimeType: req.file.mimetype,
+      cropType,
+      notes,
+    });
+
+    const safeNextSteps = Array.isArray(aiDiagnosis.safeNextSteps)
+      ? aiDiagnosis.safeNextSteps
+      : [];
+    const treatmentText =
+      safeNextSteps.join(' ') ||
+      'Consult your nearest Krishi Vigyan Kendra (KVK) before applying any chemical treatment.';
+
+    const diagnosisResult = {
+      diseaseName: aiDiagnosis.diseaseName || 'Inconclusive',
+      visibleSymptoms: aiDiagnosis.visibleSymptoms || [],
+      confidence: Number(aiDiagnosis.confidence ?? 0),
+      uncertainty: aiDiagnosis.uncertainty || 'Visual inspection alone cannot replace lab confirmation.',
+      severity: aiDiagnosis.severity || 'Moderate',
+      safeNextSteps,
+      treatment: treatmentText,
+      expertConfirmationRecommended: aiDiagnosis.expertConfirmationRecommended !== false,
+      provider: aiDiagnosis.provider,
+    };
+
     const newDiagnosis = new Diagnosis({
       userId: req.user.id,
       diseaseName: diagnosisResult.diseaseName,
       confidence: diagnosisResult.confidence,
       severity: diagnosisResult.severity,
       treatment: diagnosisResult.treatment,
-      imageUrl: req.file ? `/uploads/diagnosis/${req.file.filename}` : null,
+      imageUrl: `/uploads/diagnosis/${req.file.filename}`,
     });
     await newDiagnosis.save();
 
     res.json({ success: true, diagnosis: diagnosisResult, historyId: newDiagnosis._id });
   } catch (error) {
-    console.error('Diagnosis Error:', error);
-    res.status(500).json({ error: 'AI Analysis failed' });
+    console.error('Diagnosis Error:', error.message);
+    res.status(error.statusCode || 503).json({
+      success: false,
+      error: error.message || 'Vision AI analysis failed',
+    });
   }
 });
 

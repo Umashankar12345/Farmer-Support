@@ -1,53 +1,54 @@
-// Speech service — uses browser MediaRecorder API for voice input
-// Sends audio to backend Whisper endpoint if available, otherwise returns simulated transcript
+const LANG_BCP47 = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  pa: 'pa-IN',
+};
 
-export async function startVoiceRecording() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const recorder = new MediaRecorder(stream);
-    const chunks = [];
+/**
+ * Browser-native Speech-to-Text using Web Speech API (SpeechRecognition).
+ * Throws a clear error if unsupported or microphone permission is denied.
+ */
+export function startVoiceRecording(language = 'en') {
+  return new Promise((resolve, reject) => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      reject(new Error('Speech recognition is not supported in this browser. Please type your question.'));
+      return;
+    }
 
-    return new Promise((resolve) => {
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
-      };
+    const recognition = new SpeechRecognition();
+    recognition.lang = LANG_BCP47[language] || 'en-IN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
 
-      recorder.onstop = async () => {
-        // Stop all tracks to release microphone
-        stream.getTracks().forEach((t) => t.stop());
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((r) => r[0].transcript)
+        .join(' ')
+        .trim();
+      resolve(transcript);
+    };
 
-        // Try sending to backend for Whisper transcription
-        try {
-          const blob = new Blob(chunks, { type: 'audio/webm' });
-          const formData = new FormData();
-          formData.append('audio', blob);
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        reject(new Error('Microphone permission denied. Please allow microphone access in browser settings.'));
+      } else {
+        reject(new Error(`Voice recognition error: ${event.error}`));
+      }
+    };
 
-          const baseUrl = import.meta.env.VITE_API_URL || '';
-          const res = await fetch(`${baseUrl}/api/speech/transcribe`, {
-            method: 'POST',
-            body: formData,
-          });
+    recognition.start();
+  });
+}
 
-          if (res.ok) {
-            const { transcript } = await res.json();
-            resolve(transcript);
-          } else {
-            // Backend not ready — return a demo phrase
-            resolve('What is the best fertilizer for wheat in Rajasthan?');
-          }
-        } catch {
-          // Network error — return demo phrase
-          resolve('What is the best fertilizer for wheat in Rajasthan?');
-        }
-      };
-
-      recorder.start();
-      // Stop after 5 seconds
-      setTimeout(() => recorder.stop(), 5000);
-    });
-  } catch (err) {
-    console.error('Microphone access denied or not available:', err);
-    // Return demo query if mic not available
-    return 'How do I treat yellow rust on wheat?';
-  }
+/**
+ * Browser-native Text-to-Speech using SpeechSynthesis.
+ */
+export function speakText(text, language = 'en') {
+  if (!('speechSynthesis' in window) || !text) return false;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = LANG_BCP47[language] || 'en-IN';
+  window.speechSynthesis.speak(utterance);
+  return true;
 }

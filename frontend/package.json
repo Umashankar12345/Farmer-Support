@@ -7,9 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "download:videos": "node scripts/download-videos.js"
+    "download:videos": "node scripts/download-videos.js",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.1.0",
     "@react-google-maps/api": "^2.20.8",
     "axios": "^1.15.0",
     "chart.js": "^4.5.1",

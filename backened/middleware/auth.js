@@ -16,6 +16,9 @@ function verifyJWT(req, res, next) {
     next();
   } catch (err) {
     console.error('Auth Error: Invalid token verification failed:', err.message);
+    if (err.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Token expired. Please sign in again.' });
+    }
     res.status(401).json({ error: 'Token is not valid' });
   }
 }

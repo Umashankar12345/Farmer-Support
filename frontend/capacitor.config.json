@@ -1,0 +1,8 @@
+{
+  "appId": "com.digitalkrishi.app",
+  "appName": "Digital Krishi Officer",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

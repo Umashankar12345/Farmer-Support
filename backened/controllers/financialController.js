@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Field = require('../models/Field');
 const { fetchMandiPricesInternal } = require('./marketController');
 
@@ -5,8 +6,10 @@ exports.calculateFarmROI = async (req, res) => {
   try {
     const userId = req.params.farmId; // For this prototype, farmId is treated as the userId
     
-    // 1. Fetch user fields from database
-    const fields = await Field.find({ userId: userId });
+    // 1. Fetch user fields from database (only query if valid ObjectId)
+    const fields = mongoose.Types.ObjectId.isValid(userId)
+      ? await Field.find({ userId: userId })
+      : [];
     
     if (!fields || fields.length === 0) {
       // If no fields found, provide some dummy fields to ensure UI renders

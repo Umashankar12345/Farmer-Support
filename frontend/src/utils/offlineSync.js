@@ -17,7 +17,12 @@ async function initDB() {
 // Save field log or query locally when offline
 export async function saveOfflineAction(actionType, payload) {
   const db = await initDB();
+  const clientSyncId =
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const entry = {
+    clientSyncId,
     actionType,
     payload,
     timestamp: new Date().toISOString()
@@ -30,6 +35,9 @@ export async function saveOfflineAction(actionType, payload) {
 export async function syncOfflineQueue() {
   if (!navigator.onLine) return;
 
+  const token = localStorage.getItem("token") || localStorage.getItem("krishi_jwt");
+  if (!token) return;
+
   const db = await initDB();
   const allQueue = await db.getAll(STORE_NAME);
 
@@ -41,8 +49,16 @@ export async function syncOfflineQueue() {
     try {
       const response = await fetch("/api/sync/offline-log", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item)
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          clientSyncId: item.clientSyncId || `legacy-${item.id}`,
+          actionType: item.actionType,
+          payload: item.payload,
+          timestamp: item.timestamp,
+        })
       });
 
       if (response.ok) {

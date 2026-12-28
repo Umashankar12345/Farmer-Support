@@ -46,6 +46,15 @@ const fieldSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  agroPolygonId: {
+    type: String,
+    default: null,
+    index: true
+  },
+  geoJson: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
   healthHistory: [{
     date: { type: Date, required: true },
     score: { type: Number, required: true }

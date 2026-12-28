@@ -1,27 +1,37 @@
 import { useState, useEffect } from 'react';
 
 export function useWeather(location = 'Rajasthan') {
-  const [forecast, setForecast] = useState([
-    { day: 'Mon', temp: '32°C', icon: '☀️' },
-    { day: 'Tue', temp: '30°C', icon: '⛅' },
-    { day: 'Wed', temp: '28°C', icon: '🌦️' },
-    { day: 'Thu', temp: '31°C', icon: '☀️' },
-    { day: 'Fri', temp: '33°C', icon: '☀️' },
-    { day: 'Sat', temp: '34°C', icon: '☀️' },
-    { day: 'Sun', temp: '32°C', icon: '⛅' }
-  ]);
+  const [forecast, setForecast] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Attempt to fetch from backend, fallback to demo data
-    fetch(`/api/weather/forecast?location=${location}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.daily) setForecast(data.daily);
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/weather/forecast?location=${encodeURIComponent(location)}`)
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'Weather service unavailable');
+        return data;
       })
-      .catch(err => {
-        console.log('Weather API not ready yet, using demo data');
+      .then((data) => {
+        if (active && Array.isArray(data.daily)) {
+          setForecast(data.daily);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Unable to load weather forecast');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, [location]);
 
-  return { forecast };
+  return { forecast, loading, error };
 }

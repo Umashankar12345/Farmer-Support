@@ -1,17 +1,37 @@
-# Node modules (NEVER commit these)
+# Node dependencies
 node_modules/
 */node_modules/
 backened/node_modules/
 frontend/node_modules/
 
-# Build output
+# React & general builds
 dist/
 build/
 
-# Environment files
+# Environment secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!backened/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+ENV/
+
+# Python RAG generated files
+backened/rag/.venv/
+backened/rag/faiss_index.bin
+backened/rag/chunks_meta.json
+
+# Android / Capacitor
+frontend/android/.gradle/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/.idea/
+frontend/android/captures/
 
 # Logs
 *.log

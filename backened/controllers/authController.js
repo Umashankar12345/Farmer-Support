@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 
 // Generate JWT Token
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+  return jwt.sign({ id }, process.env.JWT_SECRET || 'secret_key', {
     expiresIn: '30d'
   });
 };
@@ -177,25 +177,37 @@ exports.register = async (req, res) => {
     const { 
       firstName, lastName, email, phone, dialCode, 
       password, role, farmSize, location, crop, state 
-    } = req.body;
+    } = req.body || {};
+
+    if (!firstName || !String(firstName).trim()) {
+      return res.status(400).json({ error: 'First name is required' });
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+      return res.status(400).json({ error: 'A valid email address is required' });
+    }
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
 
     // Check if user exists
-    const query = [{ email }];
-    if (phone) query.push({ phone });
+    const query = [{ email: normalizedEmail }];
+    if (phone) query.push({ phone: String(phone).trim() });
     const userExists = await User.findOne({ $or: query });
 
     if (userExists) {
       return res.status(400).json({ 
-        error: 'User already exists with this email' 
+        error: 'User already exists with this email or phone' 
       });
     }
 
     // Create user
     const user = await User.create({
-      firstName,
-      lastName,
-      email,
-      phone,
+      firstName: String(firstName).trim(),
+      lastName: lastName ? String(lastName).trim() : '',
+      email: normalizedEmail,
+      phone: phone ? String(phone).trim() : undefined,
       dialCode,
       password,
       role: role || 'Farmer',
@@ -236,11 +248,17 @@ exports.register = async (req, res) => {
 // Login user
 exports.login = async (req, res) => {
   try {
-    const { id, password } = req.body; // id can be email or phone
+    const { id, password } = req.body || {}; // id can be email or phone
+
+    if (!id || !password) {
+      return res.status(400).json({ error: 'Email/phone and password are required' });
+    }
+
+    const normalizedId = String(id).trim();
 
     // Find user by email or phone
     const user = await User.findOne({
-      $or: [{ email: id }, { phone: id }]
+      $or: [{ email: normalizedId.toLowerCase() }, { phone: normalizedId }]
     });
 
     if (!user) {

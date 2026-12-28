@@ -121,8 +121,8 @@ export default function FarmingPortfolio() {
     fetchLiveWeatherData(savedLoc.state || 'Punjab', savedLoc.district || 'Ludhiana', savedLoc.isGps ? { lat: savedLoc.lat, lon: savedLoc.lon, label: savedLoc.village } : null)
       .then((w) => {
         const tomorrow = w.daily && w.daily[1] ? w.daily[1] : (w.daily && w.daily[0]);
-        const tomorrowRain = tomorrow ? Number(tomorrow.rainProb || 0) : 0;
-        const tomorrowCond = tomorrow?.condition?.en || w.condition?.en || 'Clear';
+        const tomorrowRain = tomorrow ? (parseInt(tomorrow.rainProb, 10) || 0) : 0;
+        const tomorrowCond = tomorrow?.desc?.en || tomorrow?.condition?.en || w.condition?.en || 'Clear';
         setWeatherInfo({
           loading: false,
           rainProb: tomorrowRain,

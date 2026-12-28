@@ -17,13 +17,13 @@ const FALLBACK_MANDI_DATA = [
 ];
 
 exports.fetchMandiPricesInternal = async (search = "", state = "") => {
-  const API_KEY = process.env.DATA_GOV_API_KEY;
+  const API_KEY = process.env.DATA_GOV_API_KEY || process.env.DATA_GOV_IN_API_KEY;
   const RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
 
   if (API_KEY) {
     try {
       const url = `https://api.data.gov.in/resource/${RESOURCE_ID}?api-key=${API_KEY}&format=json&limit=50`;
-      const response = await axios.get(url);
+      const response = await axios.get(url, { timeout: 6000 });
       if (response.data && response.data.records) {
         return response.data.records;
       }
