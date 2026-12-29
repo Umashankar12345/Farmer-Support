@@ -36,11 +36,13 @@ const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   const isGuest = localStorage.getItem('guest_mode') === 'true';
   return (token || isGuest) ? (
-    <div className="app-shell">
+    <div className="saas-shell">
       <Navbar />
-      <Sidebar />
-      <div className="main">
-        {children}
+      <div className="saas-body">
+        <Sidebar />
+        <main className="saas-main">
+          {children}
+        </main>
       </div>
       <PerformanceTicker />
     </div>

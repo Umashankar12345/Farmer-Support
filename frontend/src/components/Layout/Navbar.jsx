@@ -2,106 +2,41 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import NotificationPanel from '../Notifications/NotificationPanel';
 
-const getLocationTickers = () => {
-  let state = "Punjab";
-  let dist = "Local";
-  try {
-    const loc = JSON.parse(localStorage.getItem("farmer_location") || "{}");
-    if (loc.state) state = loc.state;
-    if (loc.district) dist = loc.district;
-  } catch (e) {}
-
-  if (state === "Bihar") {
-    return [
-      `🌾 Bihar Mandi: KMS Paddy procurement active across ${dist} Mandis at official MSP ₹2,389/qtl.`,
-      `🚜 BAU Sabour & RPCAU Advisory: Drain standing water 10-12 days before combine harvesting.`,
-      `☀️ Weather: Sunny spells favorable for paddy grain ripening and field drying.`,
-      `🌱 Rabi Tip: Wheat sowing window in Bihar is mid-late Nov (Nov 15-Dec 10). Procure seeds (HD-2967, DBW-187) now.`,
-      `💧 Field Steps: Plank (pata) immediately after harvest to conserve moisture for Lentil/Mustard.`,
-      `🏛️ PM-KISAN: Verify DBT beneficiary bank account status on pmkisan.gov.in.`
-    ];
-  }
-
-  if (state === "Punjab" || state === "Haryana") {
-    return [
-      `🌾 Mandi: Grade A Paddy trading at ₹2,389/qtl official MSP across ${dist} Mandis.`,
-      `🚜 PAU Advisory: Recommended wheat sowing window is Oct 25 – Nov 15 when temp drops below 22°C.`,
-      `☀️ Weather: Clear skies ideal for combine harvesting & grain sun-drying.`,
-      `⚠️ Moisture: Keep paddy moisture below 17% for maximum government procurement price.`,
-      `🌱 CRM Advisory: Deploy Super Seeder / Smart Seeder for in-situ stubble management.`,
-      `🏛️ PM-KISAN: Verify DBT beneficiary status on official portal pmkisan.gov.in.`
-    ];
-  }
-
-  return [
-    `🌾 Mandi: Official KMS 2025-26 MSP benchmark at ₹2,369 (Common) and ₹2,389 (Grade A) per quintal.`,
-    `🚜 ICAR Advisory: Harvest mature Kharif crops and sun-dry grains below 17% moisture.`,
-    `☀️ Weather: Utilize clear weather windows for timely harvest and field preparation.`,
-    `🌱 Rabi Seed Tip: Procure certified seeds from State Seed Corporation or local KVK.`,
-    `💧 Soil Moisture: Conserve post-monsoon residual moisture by prompt planking.`,
-    `🏛️ PM-KISAN: Official DBT helpline: 155261 / 1800-115-526.`
-  ];
-};
+const QUICK_ROUTES = [
+  { label: 'Dashboard', path: '/' },
+  { label: 'AI Farming Assistant', path: '/query' },
+  { label: 'My Farms', path: '/farms' },
+  { label: 'Weather Intelligence', path: '/weather' },
+  { label: 'Satellite & NDVI Monitoring', path: '/ndvi' },
+  { label: 'Crop Disease Detection', path: '/disease' },
+  { label: 'Mandi Market Intelligence', path: '/market-explorer' },
+  { label: 'Yield Prediction', path: '/yield' },
+  { label: 'Farm ROI', path: '/roi' },
+  { label: 'Government Schemes', path: '/schemes' },
+  { label: 'Pest Alerts', path: '/pest' },
+  { label: 'Farm Passport', path: '/passport' },
+];
 
 const Navbar = () => {
   const navigate = useNavigate();
-  const [time, setTime] = useState(new Date());
-  const [tickerIndex, setTickerIndex] = useState(0);
+  const [search, setSearch] = useState('');
+  const [showSearchResults, setShowSearchResults] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [tickers, setTickers] = useState(getLocationTickers);
-  const [installPrompt, setInstallPrompt] = useState(null);
-
-  useEffect(() => {
-    const handleBeforeInstall = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-  }, []);
-
-  const handleInstallApp = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    setInstallPrompt(null);
-  };
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    const tickerTimer = setInterval(() => {
-      setTickerIndex((prev) => (prev + 1) % tickers.length);
-    }, 6000);
-
-    const handleLocationChange = () => {
-      const updated = getLocationTickers();
-      setTickers(updated);
-      setTickerIndex(0);
-    };
-    window.addEventListener('storage', handleLocationChange);
-    window.addEventListener('farmer_location_change', handleLocationChange);
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(tickerTimer);
-      window.removeEventListener('storage', handleLocationChange);
-      window.removeEventListener('farmer_location_change', handleLocationChange);
-    };
-  }, [tickers.length]);
-
-  const formatTime = (n) => {
-    let h = n.getHours(), m = n.getMinutes(), s = n.getSeconds(), ap = h >= 12 ? 'PM' : 'AM';
-    h = h % 12 || 12;
-    return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s} ${ap}`;
-  };
-
-  const formatDate = (n) => {
-    const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-    return `${days[n.getDay()]}, ${n.getDate()} ${months[n.getMonth()]} ${n.getFullYear()}`;
-  };
+  const [lang, setLang] = useState(localStorage.getItem('krishi_lang') || 'en');
 
   const isGuest = localStorage.getItem('guest_mode') === 'true';
+
+  useEffect(() => {
+    const syncLang = () => setLang(localStorage.getItem('krishi_lang') || 'en');
+    window.addEventListener('krishi_lang_change', syncLang);
+    return () => window.removeEventListener('krishi_lang_change', syncLang);
+  }, []);
+
+  const handleLangChange = (nextLang) => {
+    setLang(nextLang);
+    localStorage.setItem('krishi_lang', nextLang);
+    window.dispatchEvent(new Event('krishi_lang_change'));
+  };
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -112,90 +47,147 @@ const Navbar = () => {
     navigate('/welcome');
   };
 
-  const getUserInitials = () => {
+  const getUserInfo = () => {
     try {
-      if (localStorage.getItem('guest_mode') === 'true') return 'GU';
+      if (isGuest) return { name: 'Visitor Mode', role: 'Guest', initials: 'GU' };
       const u = JSON.parse(localStorage.getItem('user') || '{}');
-      if (u.firstName) return u.firstName.substring(0, 2).toUpperCase();
-      if (u.name) return u.name.substring(0, 2).toUpperCase();
-    } catch (e) {}
-    return 'KS';
+      const fullName = `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.name || 'Farmer';
+      const initials = fullName
+        .split(' ')
+        .map((p) => p[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+      return { name: fullName, role: u.role || 'Farmer', initials: initials || 'KS' };
+    } catch {
+      return { name: 'Farmer', role: 'Farmer', initials: 'KS' };
+    }
   };
+
+  const userInfo = getUserInfo();
+  const filteredRoutes = search.trim()
+    ? QUICK_ROUTES.filter((r) => r.label.toLowerCase().includes(search.toLowerCase()))
+    : [];
 
   return (
     <>
-      {isGuest && (
-        <div className="visitor-mode-banner">
-          <div className="visitor-banner-content">
-            <span>👀 <strong>Visitor Mode:</strong> Viewing public mandi prices, weather and schemes.</span>
-          </div>
+      <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-4 flex-shrink-0 z-40">
+        {/* Left: Mobile menu toggle + Brand */}
+        <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate('/signup?role=Farmer')}
-            className="visitor-banner-btn"
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('toggle-mobile-sidebar'))}
+            className="md:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+            aria-label="Toggle navigation"
           >
-            Register as Farmer →
+            ☰
           </button>
-        </div>
-      )}
-      <div className="topbar">
-        {/* Left: Hamburger (Mobile) + Brand */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('toggle-mobile-sidebar'))}
-            className="md:hidden p-1.5 rounded-lg text-slate-700 hover:bg-slate-100 focus:outline-none"
-            aria-label="Toggle navigation menu"
+          <div
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2.5 cursor-pointer"
           >
-            <span className="text-xl">☰</span>
-          </button>
-          <div className="top-brand cursor-pointer" onClick={() => navigate('/')}>
-            <span className="top-brand-emblem">🇮🇳</span>
-            <div className="top-brand-text">
-              <span className="top-brand-title">Digital Krishi Officer</span>
-              <span className="top-brand-sub">Indian Agriculture &amp; Smart Kisan Portal • भारतीय कृषि सेवा</span>
+            <div className="w-9 h-9 rounded-lg bg-[#064E3B] text-white flex items-center justify-center font-bold text-sm tracking-tight">
+              DK
+            </div>
+            <div className="leading-tight">
+              <div className="text-sm font-bold text-slate-900 tracking-tight">
+                Digital Krishi Officer
+              </div>
+              <div className="text-[11px] font-medium text-slate-500 hidden sm:block">
+                Enterprise Farm Intelligence
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Center: Live Ticker (hidden on small phones, visible on sm and up) */}
-        <div className="top-ticker hidden sm:flex">
-          <div className="ticker-dot shrink-0"></div>
-          <span className="truncate">{tickers[tickerIndex] || tickers[0] || '🌾 Digital Krishi System Active'}</span>
+        {/* Center: Search */}
+        <div className="relative flex-1 max-w-md hidden sm:block">
+          <input
+            type="text"
+            value={search}
+            onFocus={() => setShowSearchResults(true)}
+            onBlur={() => setTimeout(() => setShowSearchResults(false), 180)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setShowSearchResults(true);
+            }}
+            placeholder="Search modules (NDVI, Mandi, Weather, Schemes)..."
+            className="w-full h-9 pl-3.5 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#059669] focus:bg-white"
+          />
+          {showSearchResults && filteredRoutes.length > 0 && (
+            <div className="absolute left-0 right-0 top-11 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
+              {filteredRoutes.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  onMouseDown={() => {
+                    navigate(item.path);
+                    setSearch('');
+                    setShowSearchResults(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-[#064E3B]"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Right: Install App + Real Date/Time + Notifications + User Avatar */}
-        <div className="top-right">
-          {installPrompt && (
+        {/* Right: Language, Notifications, Profile, Auth */}
+        <div className="flex items-center gap-2.5">
+          <select
+            value={lang}
+            onChange={(e) => handleLangChange(e.target.value)}
+            aria-label="Language selector"
+            className="h-9 px-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#059669]"
+          >
+            <option value="en">EN</option>
+            <option value="hi">हिन्दी</option>
+            <option value="pa">ਪੰਜਾਬੀ</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setIsNotifOpen(true)}
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Alerts
+          </button>
+
+          <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-200">
+            <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#064E3B] flex items-center justify-center text-xs font-bold">
+              {userInfo.initials}
+            </div>
+            <div className="leading-tight">
+              <div className="text-xs font-semibold text-slate-900">{userInfo.name}</div>
+              <div className="text-[10px] font-medium text-slate-500">{userInfo.role}</div>
+            </div>
+          </div>
+
+          {isGuest ? (
             <button
               type="button"
-              onClick={handleInstallApp}
-              className="android-install-btn"
-              title="Install Digital Krishi Android App"
+              onClick={() => {
+                localStorage.removeItem('guest_mode');
+                navigate('/login');
+              }}
+              className="h-9 px-3.5 rounded-lg bg-[#059669] hover:bg-[#064E3B] text-white text-xs font-semibold transition-colors"
             >
-              <span>📲</span>
-              <span className="hidden sm:inline">Install App</span>
+              Sign In
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 text-xs font-semibold transition-colors"
+            >
+              Sign Out
             </button>
           )}
-          <div className="top-time">
-            <div className="t1">{formatTime(time)}</div>
-            <div className="t2">{formatDate(time)}</div>
-          </div>
-          <div
-            className="top-notif"
-            onClick={() => setIsNotifOpen(true)}
-            title="Notifications"
-          >
-            🔔<div className="notif-badge"></div>
-          </div>
-          <div
-            className="top-avatar"
-            title="Click to Logout"
-            onClick={handleLogout}
-            style={{ cursor: 'pointer' }}
-          >
-            {getUserInitials()}
-          </div>
         </div>
-      </div>
+      </header>
+
       <NotificationPanel isOpen={isNotifOpen} onClose={() => setIsNotifOpen(false)} />
     </>
   );

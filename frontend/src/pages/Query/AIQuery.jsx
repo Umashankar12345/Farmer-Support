@@ -1,220 +1,327 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { queryAPI } from '../../services/api';
+import { speakText } from '../../services/speechService';
+import DataSourceBadge from '../../components/ui/DataSourceBadge';
+import { DATA_SOURCE } from '../../constants/dataSource';
 
-const QUICK_QUERIES = [
-  "When should I irrigate my mustard crop?",
-  "Check for recent pest alerts in Rajasthan.",
-  "Latest price trends for Wheat at Jaipur Mandi.",
-  "What fertilizer is best for mustard growth?",
-  "Armyworm treatment for rice"
+const SUGGESTED_QUESTIONS = [
+  'How do I manage Yellow Rust in wheat without overusing fungicides?',
+  'What is the critical irrigation schedule (CRI stage) for wheat?',
+  'How can I save irrigation water in paddy cultivation (AWD method)?',
+  'What soil pH range is ideal and how does the Soil Health Card scheme help?',
+  'What are the eligibility criteria and benefits of PM-KISAN and PMFBY?',
+];
+
+const LANGUAGES = [
+  { code: 'en', bcp47: 'en-IN', label: 'English' },
+  { code: 'hi', bcp47: 'hi-IN', label: 'हिन्दी (Hindi)' },
+  { code: 'pa', bcp47: 'pa-IN', label: 'ਪੰਜਾਬੀ (Punjabi)' },
 ];
 
 export default function AIQuery() {
-  const [messages, setMessages] = useState([
-    { role: 'ai', text: 'Namaste! I am your AI Digital Krishi Officer. How can I help you today with your farm in Rajasthan?' }
-  ]);
+  const [language, setLanguage] = useState(localStorage.getItem('krishi_lang') || 'en');
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem('krishi_ai_history');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        role: 'ai',
+        text: 'Namaste. I am your Digital Krishi Officer AI. Ask about crops, irrigation, soil health, pests, or government schemes—answers are grounded in verified agricultural knowledge documents.',
+        provider: null,
+        sources: [],
+      },
+    ];
+  });
+
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const scrollRef = useRef(null);
   const recognitionRef = useRef(null);
 
-  // Initialize Speech Recognition
+  useEffect(() => {
+    try {
+      localStorage.setItem('krishi_ai_history', JSON.stringify(messages.slice(-20)));
+    } catch {}
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
+
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'hi-IN'; // Default to Hindi
+    if (!SpeechRecognition) return;
 
-      recognition.onstart = () => setIsRecording(true);
-      recognition.onend = () => setIsRecording(false);
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        setInput(transcript);
-        // Optionally auto-send: handleSend(transcript);
-      };
-      recognition.onerror = (event) => {
-        console.error('Speech Recognition Error:', event.error);
-        setIsRecording(false);
-      };
+    const langCfg = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = langCfg.bcp47;
 
-      recognitionRef.current = recognition;
-    }
-  }, []);
+    recognition.onstart = () => setIsRecording(true);
+    recognition.onend = () => setIsRecording(false);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) setInput(transcript);
+    };
+    recognition.onerror = (event) => {
+      setIsRecording(false);
+      setError(
+        event.error === 'not-allowed'
+          ? 'Microphone permission denied. Please enable microphone access or type your question.'
+          : `Voice recognition error: ${event.error}`
+      );
+    };
+
+    recognitionRef.current = recognition;
+  }, [language]);
 
   const toggleRecording = () => {
-    if (isRecording) {
-      recognitionRef.current?.stop();
-    } else {
-      recognitionRef.current?.start();
+    setError('');
+    if (!recognitionRef.current) {
+      setError('Speech recognition is not supported in this browser. Please type your question.');
+      return;
     }
+    if (isRecording) recognitionRef.current.stop();
+    else recognitionRef.current.start();
   };
 
   const handleSend = async (textOverride) => {
-    const queryText = textOverride || input;
-    if (!queryText.trim() || loading) return;
+    const queryText = (textOverride ?? input).trim();
+    if (!queryText || loading) return;
 
-    // 1. Add user message
-    const newMessages = [...messages, { role: 'user', text: queryText }];
-    setMessages(newMessages);
+    setError('');
+    const nextHistory = [...messages, { role: 'user', text: queryText }];
+    setMessages(nextHistory);
     setInput('');
     setLoading(true);
 
     try {
-      // 2. Fetch context (Normally from a global state/store, but using localStorage for demo)
       const user = JSON.parse(localStorage.getItem('user') || '{}');
-      const activeFarm = localStorage.getItem('activeFarmContext');
-      const farmContext = activeFarm ? JSON.parse(activeFarm) : {
-        location: user.location || 'Rajasthan',
-        crops: user.crop ? [user.crop] : ['Mustard', 'Wheat']
+      const loc = JSON.parse(localStorage.getItem('farmer_location') || '{}');
+      const farmContext = {
+        location: loc.district && loc.state ? `${loc.district}, ${loc.state}` : user.location || 'India',
+        crops: user.crop ? [user.crop] : [],
       };
 
-      // 3. API Call
       const result = await queryAPI.askAI({
         query: queryText,
         farmContext,
-        language: 'en',
-        chatHistory: messages // Pass the previous messages for context
+        language,
+        chatHistory: messages,
       });
 
-      // 4. Add AI response
-      setMessages([...newMessages, { role: 'ai', text: result.response }]);
-    } catch (error) {
-      console.error("Frontend Query Error:", error);
-      setMessages([...newMessages, { role: 'ai', text: `⚠️ **Diagnostic Error:** ${error.message}` }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'ai',
+          text: result.response,
+          provider: result.provider || 'AI',
+          ragUsed: Boolean(result.ragUsed),
+          sources: result.sources || [],
+        },
+      ]);
+    } catch (err) {
+      setError(err.message || 'AI advisory service is currently unavailable.');
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <>
-      <header style={{ marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text)' }}>AgriVoice AI</div>
-          <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px', fontWeight: 600 }}>Multilingual AI Advisory System</div>
-        </div>
-        <div className="badge b-green">● AI ONLINE</div>
-      </header>
+  const clearHistory = () => {
+    const initial = [
+      {
+        role: 'ai',
+        text: 'Started a new advisory session. Ask any agricultural question below.',
+        provider: null,
+        sources: [],
+      },
+    ];
+    setMessages(initial);
+    localStorage.setItem('krishi_ai_history', JSON.stringify(initial));
+  };
 
-      <div className="grid" style={{ gridTemplateColumns: '1fr 340px', gap: '24px', height: 'calc(100vh - 200px)' }}>
-        {/* Chat Section */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', border: '1px solid var(--border)' }}>
-          <div 
-            ref={scrollRef}
-            style={{ flex: 1, padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', background: 'var(--bg)' }}
+  return (
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              AI Farming Assistant
+            </h1>
+            <DataSourceBadge source={DATA_SOURCE.AI_GENERATED} />
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Grounded in ICAR & government agricultural documents via RAG vector retrieval
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="h-9 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700"
           >
-            {messages.map((m, i) => (
-              <div key={i} style={{ 
-                alignSelf: m.role === 'ai' ? 'flex-start' : 'flex-end',
-                maxWidth: '75%',
-                background: m.role === 'ai' ? '#fff' : 'var(--g2)',
-                color: m.role === 'ai' ? 'var(--text)' : '#fff',
-                padding: '14px 18px',
-                borderRadius: m.role === 'ai' ? '16px 16px 16px 4px' : '16px 16px 4px 16px',
-                fontSize: '13px',
-                fontWeight: 500,
-                boxShadow: 'var(--shadow)',
-                lineHeight: 1.6,
-                border: m.role === 'ai' ? '1px solid var(--border)' : 'none',
-                whiteSpace: 'pre-line'
-              }}>
-                {m.text}
-                {m.role === 'ai' && (
-                  <div style={{ fontSize: '9px', marginTop: '6px', opacity: 0.6, fontWeight: 700 }}>
-                    AGRI AI • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>{l.label}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={clearHistory}
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            New Session
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Suggested Questions & Session Info */}
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              Suggested Questions
+            </h2>
+            <div className="space-y-2">
+              {SUGGESTED_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => handleSend(q)}
+                  disabled={loading}
+                  className="w-full text-left p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 text-xs text-slate-700 font-medium transition-colors disabled:opacity-50"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Recent Queries ({messages.filter((m) => m.role === 'user').length})
+            </h2>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              {messages
+                .filter((m) => m.role === 'user')
+                .slice(-6)
+                .reverse()
+                .map((m, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setInput(m.text)}
+                    className="text-xs text-slate-600 truncate py-1 px-2 rounded hover:bg-slate-50 cursor-pointer"
+                  >
+                    • {m.text}
                   </div>
-                )}
+                ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Conversation Workspace */}
+        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col h-[calc(100vh-220px)] min-h-[420px]">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4">
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[85%] rounded-xl p-4 text-xs sm:text-sm leading-relaxed ${
+                    msg.role === 'user'
+                      ? 'bg-[#064E3B] text-white'
+                      : 'bg-slate-50 border border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <div className="whitespace-pre-line">{msg.text}</div>
+
+                  {msg.role === 'ai' && (msg.provider || (msg.sources && msg.sources.length > 0)) && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {msg.provider && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold uppercase text-[10px]">
+                            Provider: {msg.provider}
+                          </span>
+                        )}
+                        {msg.ragUsed && (
+                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold text-[10px]">
+                            RAG Grounded
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => speakText(msg.text, language)}
+                        className="text-emerald-700 font-semibold hover:underline"
+                      >
+                        Listen
+                      </button>
+                    </div>
+                  )}
+
+                  {msg.role === 'ai' && msg.sources && msg.sources.length > 0 && (
+                    <div className="mt-2 text-[11px] text-slate-500">
+                      <strong>Sources:</strong> {msg.sources.join(' · ')}
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
-            
+
             {loading && (
-              <div style={{ alignSelf: 'flex-start', background: '#fff', padding: '12px 20px', borderRadius: '16px', border: '1px solid var(--border)', display: 'flex', gap: '8px' }}>
-                <div className="ticker-dot" style={{ background: 'var(--g3)' }}></div>
-                <div className="ticker-dot" style={{ background: 'var(--g3)', animationDelay: '0.2s' }}></div>
-                <div className="ticker-dot" style={{ background: 'var(--g3)', animationDelay: '0.4s' }}></div>
+              <div className="flex justify-start">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-500">
+                  Retrieving RAG knowledge & generating AI advisory...
+                </div>
               </div>
             )}
           </div>
-          
-          <div style={{ padding: '24px', borderTop: '1px solid var(--border)', background: '#fff' }}>
-             {/* Quick Queries inside chat for mobile feel */}
-             <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '16px', paddingBottom: '8px' }}>
-                {QUICK_QUERIES.map((q, i) => (
-                  <button 
-                    key={i} 
-                    onClick={() => handleSend(q)}
-                    style={{ whiteSpace: 'nowrap', padding: '6px 14px', borderRadius: '20px', border: '1px solid var(--g4)', background: 'var(--g5)', color: 'var(--g1)', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {q}
-                  </button>
-                ))}
-             </div>
 
-            <div style={{ display: 'flex', gap: '12px', background: 'var(--bg)', padding: '6px', borderRadius: '16px', border: '1px solid var(--border)', position: 'relative' }}>
-              <button 
-                onClick={toggleRecording}
-                style={{ 
-                  width: '40px', 
-                  height: '40px', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center', 
-                  fontSize: '18px',
-                  background: isRecording ? 'var(--red)' : 'transparent',
-                  borderRadius: '12px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.3s'
-                }}
-                title="Speak in Hindi"
-              >
-                {isRecording ? <span className="animate-pulse">🛑</span> : '🎙️'}
-              </button>
-              <input 
-                style={{ flex: 1, height: '40px', padding: '0 12px', background: 'transparent', border: 'none', outline: 'none', fontSize: '13px', fontWeight: 500 }}
-                placeholder="Ask in Hindi, Tamil, Telugu or English..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                disabled={loading}
-              />
-              <button 
-                className="btn btn-green" 
-                style={{ height: '40px', padding: '0 24px', borderRadius: '12px', opacity: loading ? 0.7 : 1 }} 
-                onClick={() => handleSend()}
-                disabled={loading}
-              >
-                {loading ? 'Thinking...' : 'Send Advice Request'}
-              </button>
+          {error && (
+            <div className="mx-5 mb-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+              {error}
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* Sidebar/Info Section */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div className="card" style={{ background: 'var(--g5)', border: '1px solid var(--g4)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ fontSize: '24px' }}>🛡️</div>
-              <div style={{ fontWeight: 800, fontSize: '12px', color: 'var(--g1)' }}>Krishi Shield Verified</div>
-            </div>
-            <p style={{ fontSize: '11px', color: 'var(--muted)', lineHeight: 1.6, fontWeight: 500 }}>
-              Your advice is generated using localized data from **ICAR** and **Rajasthan Agriculture University**. For critical on-field decisions, please cross-verify with your local agent.
-            </p>
-          </div>
-
-          <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
-            <div style={{ padding: '16px', borderBottom: '1px solid var(--border)', fontWeight: 800, fontSize: '12px' }}>COMMUNITY QUERIES</div>
-            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-               <div style={{ fontSize: '11px', fontWeight: 600 }}>"Best month for Mustard sowing in Bikaner?"</div>
-               <div style={{ fontSize: '11px', fontWeight: 600 }}>"Subsidy on Solar Pumps in 2026?"</div>
-               <div style={{ fontSize: '11px', fontWeight: 600 }}>"How to get Soil Health Card?"</div>
-            </div>
+          <div className="p-4 border-t border-slate-200 bg-slate-50/70 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleRecording}
+              className={`h-10 px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
+                isRecording
+                  ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {isRecording ? 'Listening...' : 'Voice'}
+            </button>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              placeholder="Ask about crops, irrigation, soil, pests, or schemes..."
+              className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#059669]"
+            />
+            <button
+              type="button"
+              onClick={() => handleSend()}
+              disabled={loading || !input.trim()}
+              className="h-10 px-5 rounded-lg bg-[#059669] hover:bg-[#064E3B] text-white text-xs font-semibold disabled:opacity-50 transition-colors"
+            >
+              Send
+            </button>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
