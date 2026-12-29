@@ -17,9 +17,9 @@ import {
 import { apiRequest } from '../../services/api';
 import { fetchLiveWeatherData } from '../../services/realWeatherService';
 import { DATA_SOURCE } from '../../constants/dataSource';
-import KpiCard from '../../components/ui/KpiCard';
-import SectionCard from '../../components/ui/SectionCard';
-import EmptyState from '../../components/ui/EmptyState';
+import KpiCard from '../../components/UI/KpiCard';
+import SectionCard from '../../components/UI/SectionCard';
+import EmptyState from '../../components/UI/EmptyState';
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=80';

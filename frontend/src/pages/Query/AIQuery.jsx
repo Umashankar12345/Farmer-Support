@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { queryAPI } from '../../services/api';
 import { speakText } from '../../services/speechService';
-import DataSourceBadge from '../../components/ui/DataSourceBadge';
+import DataSourceBadge from '../../components/UI/DataSourceBadge';
 import { DATA_SOURCE } from '../../constants/dataSource';
 
 const SUGGESTED_QUESTIONS = [
