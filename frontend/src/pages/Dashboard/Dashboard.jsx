@@ -3,6 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  Maximize2,
+  Layers,
+  CloudSun,
+  Satellite,
+  Store,
+  IndianRupee,
+  MapPin,
+  Bot,
+  ArrowUpRight,
+  AlertTriangle,
+} from 'lucide-react';
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -23,6 +35,14 @@ import EmptyState from '../../components/UI/EmptyState';
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1800&q=80';
+
+const DARK_TOOLTIP = {
+  backgroundColor: '#092B20',
+  borderColor: 'rgba(32, 201, 151, 0.3)',
+  borderRadius: '10px',
+  color: '#F4F7F2',
+  fontSize: '12px',
+};
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -49,27 +69,29 @@ export default function Dashboard() {
   const [roi, setRoi] = useState({ hasFields: false, totalRevenue: 0 });
   const [expenseSummary, setExpenseSummary] = useState({ total: null });
   const [ndviLatest, setNdviLatest] = useState({ value: null, date: null, source: DATA_SOURCE.UNAVAILABLE });
+  const [yieldBaseline, setYieldBaseline] = useState(null);
   const [pestAlerts, setPestAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
 
-  const getUserId = () => {
+  const getUser = () => {
     try {
-      const u = JSON.parse(localStorage.getItem('user') || '{}');
-      return u.id || u._id || null;
+      return JSON.parse(localStorage.getItem('user') || '{}');
     } catch {
-      return null;
+      return {};
     }
   };
+  const userObj = getUser();
+  const userId = userObj.id || userObj._id || null;
+  const farmerName = userObj.firstName || userObj.name || 'Farmer';
 
   useEffect(() => {
     let active = true;
     const loadAll = async () => {
       setLoading(true);
-      const userId = getUserId();
       const token = localStorage.getItem('token');
 
-      const [weatherRes, mandiRes, pestRes] = await Promise.allSettled([
+      const [weatherRes, mandiRes, pestRes, yieldRes] = await Promise.allSettled([
         fetchLiveWeatherData(farmerLocation.state, farmerLocation.district, {
           lat: farmerLocation.lat,
           lon: farmerLocation.lon,
@@ -77,15 +99,15 @@ export default function Dashboard() {
         }),
         fetch('/api/market/prices').then((r) => r.json()),
         fetch('/api/pest-alerts').then((r) => r.json()),
+        fetch(`/api/yield/prediction?cropName=Wheat&area=2.5${userId ? `&userId=${userId}` : ''}`).then((r) =>
+          r.json()
+        ),
       ]);
 
       if (!active) return;
 
-      if (weatherRes.status === 'fulfilled' && weatherRes.value) {
-        setWeather(weatherRes.value);
-      } else {
-        setWeather(null);
-      }
+      if (weatherRes.status === 'fulfilled' && weatherRes.value) setWeather(weatherRes.value);
+      else setWeather(null);
 
       if (mandiRes.status === 'fulfilled' && mandiRes.value?.prices) {
         setMandi({
@@ -97,6 +119,10 @@ export default function Dashboard() {
 
       if (pestRes.status === 'fulfilled' && Array.isArray(pestRes.value?.alerts)) {
         setPestAlerts(pestRes.value.alerts);
+      }
+
+      if (yieldRes.status === 'fulfilled' && yieldRes.value?.success) {
+        setYieldBaseline(yieldRes.value);
       }
 
       if (token) {
@@ -147,9 +173,8 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [farmerLocation.lat, farmerLocation.lon, farmerLocation.state, farmerLocation.district]);
+  }, [farmerLocation.lat, farmerLocation.lon, farmerLocation.state, farmerLocation.district, userId]);
 
-  // Interactive Leaflet map for Farm Intelligence
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) {
@@ -164,27 +189,41 @@ export default function Dashboard() {
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+      attribution: '&copy; OpenStreetMap',
     }).addTo(map);
 
-    L.circleMarker([farmerLocation.lat, farmerLocation.lon], {
-      radius: 9,
-      color: '#064E3B',
-      fillColor: '#059669',
-      fillOpacity: 0.85,
-      weight: 2,
-    })
-      .addTo(map)
-      .bindPopup(
-        `<strong>${farmerLocation.district}, ${farmerLocation.state}</strong><br/>${fields.length} registered field(s)`
-      );
+    const bounds = [];
+    fields.forEach((f) => {
+      const coords = f.geoJson?.geometry?.coordinates?.[0];
+      if (Array.isArray(coords) && coords.length >= 4) {
+        const latLngs = coords.map(([lon, lat]) => [lat, lon]);
+        L.polygon(latLngs, { color: '#20C997', fillColor: '#20C997', fillOpacity: 0.25, weight: 2 })
+          .addTo(map)
+          .bindPopup(`<strong>${f.fieldName}</strong><br/>${f.cropName} · ${f.areaHectares} Ha`);
+        latLngs.forEach((pt) => bounds.push(pt));
+      }
+    });
+
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [24, 24] });
+    } else {
+      L.circleMarker([farmerLocation.lat, farmerLocation.lon], {
+        radius: 9,
+        color: '#20C997',
+        fillColor: '#B6D96B',
+        fillOpacity: 0.85,
+        weight: 2,
+      })
+        .addTo(map)
+        .bindPopup(`<strong>${farmerLocation.district}, ${farmerLocation.state}</strong>`);
+    }
 
     mapInstanceRef.current = map;
     return () => {
       map.remove();
       mapInstanceRef.current = null;
     };
-  }, [farmerLocation.lat, farmerLocation.lon, farmerLocation.district, farmerLocation.state, fields.length]);
+  }, [farmerLocation.lat, farmerLocation.lon, farmerLocation.district, farmerLocation.state, fields]);
 
   const handleUseGPS = () => {
     if (!navigator.geolocation) return;
@@ -203,7 +242,6 @@ export default function Dashboard() {
         localStorage.setItem('farmer_location', JSON.stringify(nextLoc));
         window.dispatchEvent(new Event('farmer_location_change'));
       } catch {
-        // Keep coordinates even if reverse geocode fails
         const nextLoc = { ...farmerLocation, lat: latitude, lon: longitude };
         setFarmerLocation(nextLoc);
         localStorage.setItem('farmer_location', JSON.stringify(nextLoc));
@@ -216,9 +254,8 @@ export default function Dashboard() {
   const topMandi = mandi.prices[0];
 
   const mandiChartData = mandi.prices.slice(0, 6).map((p) => ({
-    name: p.crop.split('(')[0].trim().slice(0, 14),
+    name: p.crop.split('(')[0].trim().slice(0, 12),
     modal: p.modalPrice,
-    min: p.minPrice,
     max: p.maxPrice,
   }));
 
@@ -232,7 +269,7 @@ export default function Dashboard() {
     expenseSummary.total !== null || roi.hasFields
       ? [
           {
-            label: 'Farm Financials',
+            label: 'Financials',
             Expenditure: expenseSummary.total ?? 0,
             Revenue: roi.hasFields ? roi.totalRevenue : 0,
           },
@@ -241,47 +278,57 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-      {/* Subtle Photorealistic Agricultural Hero Banner */}
-      <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-[#064E3B]">
+      {/* Hero Banner */}
+      <div className="relative rounded-2xl overflow-hidden border border-[#20C997]/20 shadow-xl bg-[#092B20]">
         <img
           src={HERO_IMAGE}
           alt="Indian agricultural farmland"
-          className="absolute inset-0 w-full h-full object-cover opacity-35"
+          className="absolute inset-0 w-full h-full object-cover opacity-30"
         />
-        <div className="relative z-10 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#064E3B]/95 via-[#064E3B]/80 to-[#064E3B]/60">
+        <div className="relative z-10 p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-[#071B16]/95 via-[#092B20]/85 to-[#092B20]/60">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-emerald-200">
-              {farmerLocation.district}, {farmerLocation.state} · {farmerLocation.lat.toFixed(2)}°N, {farmerLocation.lon.toFixed(2)}°E
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-[#B6D96B]">
+              <MapPin className="w-3.5 h-3.5" />
+              <span>
+                {farmerLocation.district}, {farmerLocation.state} · {farmerLocation.lat.toFixed(2)}°N, {farmerLocation.lon.toFixed(2)}°E
+              </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-1">
-              Farm Operations & Agronomic Intelligence
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#F4F7F2] tracking-tight mt-1.5 font-['Manrope']">
+              Welcome back, {farmerName}
             </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl">
-              Live weather telemetry, AGMARKNET mandi pricing, satellite NDVI monitoring, and RAG-grounded AI advisory.
+            <p className="text-xs sm:text-sm text-[#A4B5AA] mt-1 max-w-xl">
+              {weather
+                ? `Current conditions: ${weather.temp}, ${weather.humidity} humidity, wind ${weather.wind}. `
+                : 'Weather telemetry awaiting connection. '}
+              {fields.length > 0
+                ? `${fields.length} registered field(s) spanning ${totalAreaHa.toFixed(2)} Ha.`
+                : 'Register your farm fields to unlock personalized NDVI and ROI intelligence.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => setIsLocationModalOpen(true)}
-              className="px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold backdrop-blur-sm transition-colors"
+              className="px-3.5 py-2 rounded-lg bg-[#102C23]/90 hover:bg-[#15382B] border border-[#20C997]/25 text-[#F4F7F2] text-xs font-semibold transition-colors"
             >
               Change Location
             </button>
             <button
               type="button"
               onClick={() => navigate('/query')}
-              className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition-colors"
+              className="px-4 py-2 rounded-lg bg-[#20C997] hover:bg-[#18b083] text-[#071B16] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors"
             >
-              Ask AI Assistant
+              <Bot className="w-3.5 h-3.5" />
+              <span>Ask AI Assistant</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 6 Enterprise KPI Cards */}
+      {/* 6 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <KpiCard
+          icon={Maximize2}
           title="Registered Area"
           value={fields.length > 0 ? `${totalAreaHa.toFixed(2)} Ha` : 'Data unavailable'}
           subtitle={fields.length > 0 ? 'MongoDB Field Registry' : 'No fields registered'}
@@ -289,6 +336,7 @@ export default function Dashboard() {
           onClick={() => navigate('/farms')}
         />
         <KpiCard
+          icon={Layers}
           title="Active Fields"
           value={loading ? '...' : String(fields.length)}
           subtitle={fields.length > 0 ? fields.map((f) => f.cropName).slice(0, 2).join(', ') : 'Add a field to track'}
@@ -296,6 +344,7 @@ export default function Dashboard() {
           onClick={() => navigate('/farms')}
         />
         <KpiCard
+          icon={CloudSun}
           title="Current Weather"
           value={weather?.temp || 'Data unavailable'}
           subtitle={weather ? `${weather.humidity} RH · ${weather.wind}` : 'Weather feed unavailable'}
@@ -303,6 +352,7 @@ export default function Dashboard() {
           onClick={() => navigate('/weather')}
         />
         <KpiCard
+          icon={Satellite}
           title="Crop Health (NDVI)"
           value={ndviLatest.value != null ? ndviLatest.value.toFixed(3) : 'Data unavailable'}
           subtitle={ndviLatest.date ? `Observed ${ndviLatest.date}` : 'Register AgroMonitoring polygon'}
@@ -310,6 +360,7 @@ export default function Dashboard() {
           onClick={() => navigate('/ndvi')}
         />
         <KpiCard
+          icon={Store}
           title="Mandi Market Price"
           value={topMandi ? topMandi.price : 'Data unavailable'}
           subtitle={topMandi ? `${topMandi.crop} · ${topMandi.market}` : 'Mandi feed unavailable'}
@@ -317,6 +368,7 @@ export default function Dashboard() {
           onClick={() => navigate('/market-explorer')}
         />
         <KpiCard
+          icon={IndianRupee}
           title="Est. Farm Revenue"
           value={roi.hasFields ? `₹${roi.totalRevenue.toLocaleString('en-IN')}` : 'Data unavailable'}
           subtitle={roi.hasFields ? 'Based on registered fields' : 'Requires registered fields'}
@@ -325,19 +377,20 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Analytics Charts Grid */}
+      {/* Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SectionCard
-          title="Mandi Price Trends (Modal / Min / Max)"
-          subtitle={mandi.lastUpdated ? `Updated ${new Date(mandi.lastUpdated).toLocaleString('en-IN')}` : 'Wholesale AGMARKNET feed'}
+          title="Mandi Price History (Modal / Max)"
+          subtitle={mandi.lastUpdated ? `Updated ${new Date(mandi.lastUpdated).toLocaleString('en-IN')}` : 'AGMARKNET wholesale feed'}
           source={mandi.source}
           action={
             <button
               type="button"
               onClick={() => navigate('/market-explorer')}
-              className="text-xs font-semibold text-[#059669] hover:text-[#064E3B]"
+              className="text-xs font-semibold text-[#20C997] hover:underline inline-flex items-center gap-1"
             >
-              View All →
+              <span>Market Intel</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
@@ -347,13 +400,13 @@ export default function Dashboard() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={mandiChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="modal" fill="#059669" name="Modal (₹/qtl)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="max" fill="#064E3B" name="Max (₹/qtl)" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(164,181,170,0.12)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#A4B5AA' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#A4B5AA' }} />
+                  <Tooltip contentStyle={DARK_TOOLTIP} />
+                  <Legend wrapperStyle={{ fontSize: '11px', color: '#A4B5AA' }} />
+                  <Bar dataKey="modal" fill="#20C997" name="Modal (₹/qtl)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="max" fill="#B6D96B" name="Max (₹/qtl)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -368,9 +421,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => navigate('/weather')}
-              className="text-xs font-semibold text-[#059669] hover:text-[#064E3B]"
+              className="text-xs font-semibold text-[#20C997] hover:underline inline-flex items-center gap-1"
             >
-              Full Forecast →
+              <span>Full Forecast</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
@@ -380,13 +434,13 @@ export default function Dashboard() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={weatherChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} unit="°C" />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="maxTemp" stroke="#059669" strokeWidth={2.5} name="Max Temp (°C)" />
-                  <Line type="monotone" dataKey="minTemp" stroke="#0284c7" strokeWidth={2} name="Min Temp (°C)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(164,181,170,0.12)" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#A4B5AA' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#A4B5AA' }} unit="°C" />
+                  <Tooltip contentStyle={DARK_TOOLTIP} />
+                  <Legend wrapperStyle={{ fontSize: '11px', color: '#A4B5AA' }} />
+                  <Line type="monotone" dataKey="maxTemp" stroke="#B6D96B" strokeWidth={2.5} name="Max Temp (°C)" />
+                  <Line type="monotone" dataKey="minTemp" stroke="#20C997" strokeWidth={2} name="Min Temp (°C)" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -401,9 +455,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => navigate('/roi')}
-              className="text-xs font-semibold text-[#059669] hover:text-[#064E3B]"
+              className="text-xs font-semibold text-[#20C997] hover:underline inline-flex items-center gap-1"
             >
-              ROI Calculator →
+              <span>Farm ROI</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
@@ -416,13 +471,13 @@ export default function Dashboard() {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={financeChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="Expenditure" fill="#dc2626" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Revenue" fill="#059669" radius={[4, 4, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(164,181,170,0.12)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#A4B5AA' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#A4B5AA' }} />
+                  <Tooltip contentStyle={DARK_TOOLTIP} />
+                  <Legend wrapperStyle={{ fontSize: '11px', color: '#A4B5AA' }} />
+                  <Bar dataKey="Expenditure" fill="#F06B72" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Revenue" fill="#20C997" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -430,28 +485,33 @@ export default function Dashboard() {
         </SectionCard>
 
         <SectionCard
-          title="Registered Fields & Crop Health"
-          subtitle="Live MongoDB field inventory & AgroMonitoring NDVI status"
-          source={fields.length > 0 ? DATA_SOURCE.DATABASE : DATA_SOURCE.UNAVAILABLE}
+          title="Registered Fields & Yield Context"
+          subtitle={
+            yieldBaseline?.farmerPredictionAvailable
+              ? `Farmer Yield Model (${yieldBaseline.data?.cropName})`
+              : 'Regional baseline reference until harvests are logged'
+          }
+          source={fields.length > 0 ? DATA_SOURCE.DATABASE : DATA_SOURCE.STATIC_REFERENCE}
           action={
             <button
               type="button"
               onClick={() => navigate('/farms')}
-              className="text-xs font-semibold text-[#059669] hover:text-[#064E3B]"
+              className="text-xs font-semibold text-[#20C997] hover:underline inline-flex items-center gap-1"
             >
-              Manage Fields →
+              <span>Manage Fields</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
           {fields.length === 0 ? (
             <EmptyState
               title="No fields registered"
-              description="Register your first field in My Farms to track crop stages, soil tests, and satellite NDVI."
+              description="Register your first field in My Farms to track crop stages, soil tests, and satellite polygons."
               action={
                 <button
                   type="button"
                   onClick={() => navigate('/farms')}
-                  className="px-4 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[#20C997] text-[#071B16] text-xs font-bold"
                 >
                   Register Field
                 </button>
@@ -460,7 +520,7 @@ export default function Dashboard() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                <thead className="border-b border-[#20C997]/15 text-[#A4B5AA] uppercase text-[10px]">
                   <tr>
                     <th className="py-2 pr-3">Field</th>
                     <th className="py-2 pr-3">Crop</th>
@@ -468,17 +528,17 @@ export default function Dashboard() {
                     <th className="py-2">Satellite Polygon</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#20C997]/10">
                   {fields.map((f) => (
-                    <tr key={f._id} className="hover:bg-slate-50">
-                      <td className="py-2.5 pr-3 font-semibold text-slate-900">{f.fieldName}</td>
-                      <td className="py-2.5 pr-3 text-slate-700">{f.cropName}</td>
-                      <td className="py-2.5 pr-3 text-slate-600">{f.areaHectares} Ha</td>
+                    <tr key={f._id} className="hover:bg-[#15382B]/60">
+                      <td className="py-2.5 pr-3 font-semibold text-[#F4F7F2]">{f.fieldName}</td>
+                      <td className="py-2.5 pr-3 text-[#A4B5AA]">{f.cropName}</td>
+                      <td className="py-2.5 pr-3 text-[#A4B5AA]">{f.areaHectares} Ha</td>
                       <td className="py-2.5">
                         {f.agroPolygonId ? (
-                          <span className="text-emerald-700 font-semibold">Registered</span>
+                          <span className="text-[#20C997] font-semibold">Registered</span>
                         ) : (
-                          <span className="text-slate-400">Not registered</span>
+                          <span className="text-[#A4B5AA]/70">Not registered</span>
                         )}
                       </td>
                     </tr>
@@ -490,47 +550,50 @@ export default function Dashboard() {
         </SectionCard>
       </div>
 
-      {/* Farm Intelligence: Interactive Map + Pest Alerts */}
+      {/* Farm Intelligence: Map + Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <SectionCard
-          title="Farm Location & Geospatial Map"
+          title="Farm Location & Polygon Map"
           subtitle={`${farmerLocation.district}, ${farmerLocation.state}`}
           source={DATA_SOURCE.LIVE_API}
           className="lg:col-span-2"
         >
-          <div ref={mapContainerRef} className="h-64 w-full rounded-xl border border-slate-200 z-0" />
+          <div ref={mapContainerRef} className="h-64 w-full rounded-xl border border-[#20C997]/20 z-0" />
         </SectionCard>
 
         <SectionCard
-          title="Active Pest & Disease Alerts"
-          subtitle="Filtered from MongoDB PestAlert registry"
+          title="Active Pest & Weather Advisories"
+          subtitle="MongoDB PestAlert registry"
           source={DATA_SOURCE.DATABASE}
           action={
             <button
               type="button"
               onClick={() => navigate('/pest')}
-              className="text-xs font-semibold text-[#059669] hover:text-[#064E3B]"
+              className="text-xs font-semibold text-[#20C997] hover:underline"
             >
-              View Alerts →
+              View All →
             </button>
           }
         >
           {pestAlerts.length === 0 ? (
             <EmptyState
               title="No active pest alerts"
-              description="No active regional pest warnings are currently recorded in the database."
+              description="No active regional pest warnings are currently recorded."
             />
           ) : (
             <div className="space-y-3">
               {pestAlerts.slice(0, 4).map((alert) => (
-                <div key={alert._id} className="p-3 rounded-lg border border-slate-200 bg-slate-50">
+                <div key={alert._id} className="p-3 rounded-lg border border-[#F5B942]/25 bg-[#092B20]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900">{alert.title || alert.pestName}</span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                    <span className="text-xs font-bold text-[#F4F7F2] inline-flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#F5B942]" />
+                      {alert.title || alert.pestName}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F5B942]/15 text-[#F5B942]">
                       {alert.severity || 'Moderate'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1">{alert.description || alert.advisory}</p>
+                  <p className="text-xs text-[#A4B5AA] mt-1">{alert.description || alert.advisory}</p>
                 </div>
               ))}
             </div>
@@ -541,21 +604,21 @@ export default function Dashboard() {
       {/* Location Modal */}
       {isLocationModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setIsLocationModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4"
+            className="bg-[#102C23] rounded-2xl border border-[#20C997]/25 shadow-2xl max-w-md w-full p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-slate-900">Update Farm Location</h3>
-            <p className="text-xs text-slate-500">
-              Detect your GPS coordinates using OpenStreetMap Nominatim reverse geocoding or enter coordinates manually.
+            <h3 className="text-base font-bold text-[#F4F7F2]">Update Farm Location</h3>
+            <p className="text-xs text-[#A4B5AA]">
+              Detect GPS coordinates via OpenStreetMap Nominatim reverse geocoding or enter location manually.
             </p>
             <button
               type="button"
               onClick={handleUseGPS}
-              className="w-full py-2.5 rounded-lg bg-[#059669] hover:bg-[#064E3B] text-white text-xs font-semibold transition-colors"
+              className="w-full py-2.5 rounded-lg bg-[#20C997] hover:bg-[#18b083] text-[#071B16] text-xs font-bold transition-colors"
             >
               Auto-Detect GPS Location
             </button>
@@ -565,21 +628,21 @@ export default function Dashboard() {
                 value={farmerLocation.state}
                 onChange={(e) => setFarmerLocation({ ...farmerLocation, state: e.target.value })}
                 placeholder="State"
-                className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
+                className="px-3 py-2 text-xs border border-[#20C997]/25 bg-[#092B20] text-[#F4F7F2] rounded-lg"
               />
               <input
                 type="text"
                 value={farmerLocation.district}
                 onChange={(e) => setFarmerLocation({ ...farmerLocation, district: e.target.value })}
                 placeholder="District"
-                className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
+                className="px-3 py-2 text-xs border border-[#20C997]/25 bg-[#092B20] text-[#F4F7F2] rounded-lg"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setIsLocationModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700"
+                className="px-4 py-2 rounded-lg border border-[#20C997]/25 text-xs font-semibold text-[#A4B5AA]"
               >
                 Cancel
               </button>
@@ -590,7 +653,7 @@ export default function Dashboard() {
                   window.dispatchEvent(new Event('farmer_location_change'));
                   setIsLocationModalOpen(false);
                 }}
-                className="px-4 py-2 rounded-lg bg-[#064E3B] text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-[#20C997] text-[#071B16] text-xs font-bold"
               >
                 Save Location
               </button>

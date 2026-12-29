@@ -1,20 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');
 
 :root {
-  --g1: #064e1e; --g2: #15803d; --g3: #22c55e; --g4: #dcfce7; --g5: #f0fdf4;
-  --amber: #d97706; --red: #dc2626; --blue: #1d4ed8;
-  --bg: #dff2e4; --card: #ffffff; --border: rgba(22, 163, 74, 0.22);
-  --text: #0a1f10; --muted: #3d634b; --sidebar: rgba(240, 253, 244, 0.82);
-  --shadow: 0 10px 26px -6px rgba(6, 78, 30, 0.14), 0 4px 10px -2px rgba(22, 163, 74, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --shadow-3d-hover: 0 18px 34px -8px rgba(6, 78, 30, 0.22), 0 8px 16px -4px rgba(22, 163, 74, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --dn-bg: #071B16;
+  --dn-sidebar: #092B20;
+  --dn-card: #102C23;
+  --dn-elevated: #15382B;
+  --dn-emerald: #20C997;
+  --dn-lime: #B6D96B;
+  --dn-text: #F4F7F2;
+  --dn-muted: #A4B5AA;
+  --dn-warning: #F5B942;
+  --dn-danger: #F06B72;
+  --dn-border: rgba(32, 201, 151, 0.16);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: #071B16;
+  color: #F4F7F2;
   font-size: 14px;
   min-height: 100vh;
 }
@@ -23,7 +28,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: #f8fafc;
+  background-color: #071B16;
+  color: #F4F7F2;
 }
 
 .saas-body {
@@ -35,9 +41,9 @@ body {
 .saas-sidebar {
   width: 260px;
   flex-shrink: 0;
-  background-color: #064e3b;
-  color: #ecfdf5;
-  border-right: 1px solid #065f46;
+  background-color: #092B20;
+  color: #F4F7F2;
+  border-right: 1px solid rgba(32, 201, 151, 0.14);
   overflow-y: auto;
 }
 
@@ -45,8 +51,131 @@ body {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  background-color: #f8fafc;
-  padding-bottom: 2.5rem;
+  background-color: #071B16;
+  color: #F4F7F2;
+  padding-bottom: 2.75rem;
+}
+
+/* Global Dark Nature overrides for secondary modules so the entire platform shares one cohesive precision-ag identity */
+.saas-main .bg-white,
+.saas-main .bg-white\/70,
+.saas-main .bg-white\/80 {
+  background-color: #102C23 !important;
+  color: #F4F7F2 !important;
+  border-color: rgba(32, 201, 151, 0.16) !important;
+}
+
+.saas-main .bg-slate-50,
+.saas-main .bg-gray-50,
+.saas-main .bg-\[\#f1f5f3\],
+.saas-main .bg-\[\#f4f8f5\],
+.saas-main .bg-\[\#fbfcfa\] {
+  background-color: #0d241c !important;
+  color: #F4F7F2 !important;
+}
+
+.saas-main .bg-slate-100,
+.saas-main .bg-gray-100,
+.saas-main .bg-emerald-50,
+.saas-main .bg-emerald-50\/50,
+.saas-main .bg-emerald-50\/60,
+.saas-main .bg-emerald-50\/70,
+.saas-main .bg-emerald-50\/90,
+.saas-main .bg-emerald-100,
+.saas-main .bg-emerald-100\/60 {
+  background-color: #15382B !important;
+  color: #F4F7F2 !important;
+}
+
+.saas-main .bg-red-50,
+.saas-main .bg-amber-50,
+.saas-main .bg-blue-50 {
+  background-color: rgba(21, 56, 43, 0.9) !important;
+  color: #F4F7F2 !important;
+}
+
+.saas-main .text-slate-900,
+.saas-main .text-slate-800,
+.saas-main .text-gray-900,
+.saas-main .text-gray-800,
+.saas-main .text-emerald-950,
+.saas-main .text-emerald-900,
+.saas-main .text-emerald-800,
+.saas-main .text-\[\#111\],
+.saas-main .text-\[\#14301f\] {
+  color: #F4F7F2 !important;
+}
+
+.saas-main .text-emerald-700,
+.saas-main .text-emerald-600 {
+  color: #20C997 !important;
+}
+
+.saas-main .text-amber-700,
+.saas-main .text-amber-800,
+.saas-main .text-amber-900 {
+  color: #F5B942 !important;
+}
+
+.saas-main .text-blue-700,
+.saas-main .text-blue-800 {
+  color: #60A5FA !important;
+}
+
+.saas-main .text-slate-700,
+.saas-main .text-slate-600,
+.saas-main .text-slate-500,
+.saas-main .text-gray-700,
+.saas-main .text-gray-600,
+.saas-main .text-gray-500,
+.saas-main .text-gray-400 {
+  color: #A4B5AA !important;
+}
+
+.saas-main .border-slate-200,
+.saas-main .border-slate-100,
+.saas-main .border-gray-200,
+.saas-main .border-gray-100,
+.saas-main .border-emerald-100,
+.saas-main .border-emerald-200,
+.saas-main .border-emerald-300,
+.saas-main .border-\[\#d4e8d0\],
+.saas-main .border-\[\#cde4c6\] {
+  border-color: rgba(32, 201, 151, 0.2) !important;
+}
+
+/* Subtle dark scrollbars across shell */
+.saas-sidebar,
+.saas-main {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(32, 201, 151, 0.35) #071B16;
+}
+.saas-sidebar::-webkit-scrollbar,
+.saas-main::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.saas-sidebar::-webkit-scrollbar-track,
+.saas-main::-webkit-scrollbar-track {
+  background: #071B16;
+}
+.saas-sidebar::-webkit-scrollbar-thumb,
+.saas-main::-webkit-scrollbar-thumb {
+  background: rgba(32, 201, 151, 0.32);
+  border-radius: 9999px;
+}
+
+.saas-main input:not([type="checkbox"]):not([type="radio"]),
+.saas-main select,
+.saas-main textarea {
+  background-color: #092B20 !important;
+  color: #F4F7F2 !important;
+  border-color: rgba(32, 201, 151, 0.24) !important;
+}
+
+.saas-main input::placeholder,
+.saas-main textarea::placeholder {
+  color: #7c9487 !important;
 }
 
 @media (min-width: 768px) {

@@ -1,10 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { apiRequest } from "../../services/api";
 
-export default function ROICalculator({ farmId = 'defaultUser123' }) {
+export default function ROICalculator({ farmId: propFarmId }) {
   const [loading, setLoading] = useState(true);
   const [financialData, setFinancialData] = useState(null);
   const [error, setError] = useState(null);
+
+  const getEffectiveFarmId = () => {
+    if (propFarmId) return propFarmId;
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      return u.id || u._id || 'guest';
+    } catch {
+      return 'guest';
+    }
+  };
+  const farmId = getEffectiveFarmId();
 
   // Fetch real financial metrics calculated on the backend
   useEffect(() => {
@@ -44,7 +55,20 @@ export default function ROICalculator({ farmId = 'defaultUser123' }) {
     );
   }
 
-  const { kpis, cropBreakdown, operationalCosts, breakEven, yoyComparison } = financialData;
+  const { kpis, cropBreakdown = [], operationalCosts = [], breakEven, yoyComparison = [] } = financialData;
+
+  if (!kpis || financialData.hasFields === false || cropBreakdown.length === 0) {
+    return (
+      <div className="p-6 max-w-3xl mx-auto">
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900 mb-2">Income & ROI Calculator</h1>
+          <p className="text-sm text-slate-600">
+            {financialData.message || 'No registered fields found. Add a farm field in My Farms to calculate ROI.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 bg-[#f1f5f3] min-h-screen font-sans text-gray-800">

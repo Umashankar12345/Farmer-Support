@@ -88,30 +88,30 @@ const PerformanceTicker = ({ metrics }) => {
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
 
   return (
-    <div className="bg-slate-900 text-slate-300 py-2 px-4 sm:px-6 flex flex-wrap justify-between items-center text-xs sm:text-sm font-sans fixed bottom-0 left-0 w-full z-40 border-t border-slate-800 shadow-lg">
+    <div className="bg-[#092B20] text-[#A4B5AA] py-2 px-4 sm:px-6 flex flex-wrap justify-between items-center text-xs font-sans fixed bottom-0 left-0 w-full z-40 border-t border-[#1F4A3A] shadow-lg">
       <div className="flex items-center gap-3 sm:gap-6 flex-wrap">
         {/* Real Online / Offline Status */}
-        <span className={`flex items-center gap-2 font-bold ${isOnline ? 'text-emerald-400' : 'text-amber-400'}`}>
-          <span className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`}></span>
+        <span className={`flex items-center gap-2 font-semibold ${isOnline ? 'text-[#20C997]' : 'text-[#F5B942]'}`}>
+          <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#20C997] animate-pulse' : 'bg-[#F5B942]'}`}></span>
           <span>{isOnline ? (t.statusOnline || "System Status: Online") : (t.statusOffline || "System Status: Offline")}</span>
         </span>
         
-        <div className="hidden sm:flex items-center gap-4 text-xs font-semibold text-slate-300">
+        <div className="hidden sm:flex items-center gap-4 text-xs font-medium text-[#A4B5AA]">
           <span>|</span>
-          <span>API Ping: <strong className="text-white font-mono">{realLatency !== null ? `${realLatency}ms` : 'Connecting...'}</strong></span>
+          <span>API Ping: <strong className="text-[#F4F7F2] font-mono">{realLatency !== null ? `${realLatency}ms` : 'Connecting...'}</strong></span>
           <span>|</span>
-          <span>Cache: <strong className="text-emerald-400 font-mono">LOCAL & REDIS</strong></span>
+          <span>Cache: <strong className="text-[#B6D96B] font-mono">LOCAL & REDIS</strong></span>
           {lastCheckTime && (
             <>
               <span>|</span>
-              <span className="text-slate-400">Pinged: {lastCheckTime}</span>
+              <span className="text-[#A4B5AA]">Pinged: {lastCheckTime}</span>
             </>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-3 text-xs font-bold text-slate-400">
-        <span className="text-emerald-400">🌾 DIGITAL KRISHI</span>
+      <div className="flex items-center gap-3 text-xs font-semibold text-[#A4B5AA]">
+        <span className="text-[#20C997]">DIGITAL KRISHI</span>
         <span className="hidden md:inline">• V 2.4.0</span>
       </div>
     </div>

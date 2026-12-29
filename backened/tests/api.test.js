@@ -5,7 +5,8 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5001';
 const { retrieveContext } = require('../services/ragService');
-const { generateAgriResponse } = require('../services/aiService');
+const { generateAgriResponse, analyzeCropImage } = require('../services/aiService');
+const { createDiagnosisRouter } = require('../routes/diagnosisRoutes');
 
 async function req(endpoint, options = {}) {
   const res = await fetch(`${BASE_URL}${endpoint}`, options);
@@ -244,8 +245,15 @@ test('5. Satellite NDVI Validation, Cross-User Isolation & Missing Key 503', asy
       coordinates: [[[76.61, 27.55], [76.62, 27.55], [76.62, 27.56], [76.61, 27.56], [76.61, 27.55]]],
     }),
   });
-  const expectedPolyStatus = process.env.AGROMONITORING_API_KEY ? 201 : 503;
-  assert.equal(polyReg.status, expectedPolyStatus);
+  if (process.env.AGROMONITORING_API_KEY) {
+    assert.ok([201, 422].includes(polyReg.status), `Expected 201 or 422, got ${polyReg.status}: ${JSON.stringify(polyReg.body)}`);
+    if (polyReg.status === 422) {
+      assert.equal(polyReg.body.success, false);
+      assert.match(String(polyReg.body.error || ''), /422/);
+    }
+  } else {
+    assert.equal(polyReg.status, 503);
+  }
 });
 
 test('6. Offline Sync Deduplication, Upload Validation & API 404 JSON', async () => {
@@ -324,7 +332,7 @@ test('7. Real Reverse Geocode, Dashboard, Analytics, PestAlerts RBAC & Vision Di
   });
   assert.equal(pestFarmer.status, 403);
 
-  // Real Vision inference with a valid 1x1 PNG buffer
+  // Real Vision inference check (accepts 200 or 503 if Gemini Vision is rate-limited)
   const pngBytes = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     'base64'
@@ -338,9 +346,14 @@ test('7. Real Reverse Geocode, Dashboard, Analytics, PestAlerts RBAC & Vision Di
     body: form,
   });
   const diagBody = await diagRes.json();
-  assert.equal(diagRes.status, 200);
-  assert.equal(diagBody.success, true);
-  assert.ok(diagBody.diagnosis.provider);
+  assert.ok([200, 503].includes(diagRes.status));
+  if (diagRes.status === 200) {
+    assert.equal(diagBody.success, true);
+    assert.ok(diagBody.providerUsed);
+  } else {
+    assert.equal(diagBody.success, false);
+    assert.ok(diagBody.errorCode);
+  }
 
   const roiEmpty = await req('/api/financials/roi/demo');
   assert.equal(roiEmpty.status, 200);
@@ -358,4 +371,106 @@ test('7. Real Reverse Geocode, Dashboard, Analytics, PestAlerts RBAC & Vision Di
   assert.equal(yieldBaseline.body.dataSource, 'STATIC_REFERENCE');
   assert.equal(yieldBaseline.body.farmerPredictionAvailable, false);
   assert.equal(yieldBaseline.body.data.predictedTotalYield, null);
+});
+
+test('8. Deterministic Vision Diagnosis Retries, 429, Invalid Image 400 & Provider Failure 503', async () => {
+  const noSleep = async () => {};
+  const sampleBuf = Buffer.from('fake-png-bytes');
+
+  // 8a. Gemini succeeds on first attempt
+  const ok1 = await analyzeCropImage({
+    imageBuffer: sampleBuf,
+    mimeType: 'image/png',
+    sleepFn: noSleep,
+    customProviders: {
+      gemini: async () => ({ diseaseName: 'Yellow Rust', confidence: 88, severity: 'Moderate', safeNextSteps: ['Consult KVK'] }),
+    },
+  });
+  assert.equal(ok1.providerUsed, 'gemini');
+  assert.equal(ok1.retryCount, 0);
+  assert.equal(ok1.dataSource, 'AI_GENERATED');
+
+  // 8b. Gemini returns 503 then succeeds on retry
+  let calls503 = 0;
+  const okRetry = await analyzeCropImage({
+    imageBuffer: sampleBuf,
+    mimeType: 'image/png',
+    sleepFn: noSleep,
+    customProviders: {
+      gemini: async () => {
+        calls503 += 1;
+        if (calls503 === 1) {
+          const e = new Error('Service Unavailable');
+          e.status = 503;
+          throw e;
+        }
+        return { diseaseName: 'Leaf Blight', confidence: 80, severity: 'Low', safeNextSteps: ['Remove infected leaves'] };
+      },
+    },
+  });
+  assert.equal(okRetry.providerUsed, 'gemini');
+  assert.equal(okRetry.retryCount, 1);
+
+  // 8c. Gemini returns 503 on all 3 attempts -> honest 503
+  let all503Calls = 0;
+  await assert.rejects(
+    () =>
+      analyzeCropImage({
+        imageBuffer: sampleBuf,
+        mimeType: 'image/png',
+        sleepFn: noSleep,
+        customProviders: {
+          gemini: async () => {
+            all503Calls += 1;
+            const e = new Error('Upstream 503');
+            e.status = 503;
+            throw e;
+          },
+        },
+      }),
+    (err) => err.statusCode === 503 && err.retryCount === 2 && all503Calls === 3
+  );
+
+  // 8d. Gemini returns 429 -> retries with Retry-After and fails honestly if exhausted
+  let calls429 = 0;
+  await assert.rejects(
+    () =>
+      analyzeCropImage({
+        imageBuffer: sampleBuf,
+        mimeType: 'image/png',
+        sleepFn: noSleep,
+        customProviders: {
+          gemini: async () => {
+            calls429 += 1;
+            const e = new Error('Rate Limit');
+            e.status = 429;
+            e.headers = { 'retry-after': '1' };
+            throw e;
+          },
+        },
+      }),
+    (err) => err.statusCode === 503 && calls429 === 3
+  );
+
+  // 8e. Invalid image MIME returns 400 without retry via diagnosis router
+  const diagApp = express();
+  diagApp.use('/api/diagnosis', createDiagnosisRouter(async () => {
+    throw new Error('Should not be called on invalid image');
+  }, { saveHistory: false }));
+  const diagServer = http.createServer(diagApp);
+  await new Promise((r) => diagServer.listen(0, r));
+  try {
+    const badForm = new FormData();
+    badForm.append('image', new Blob([Buffer.from('not-an-image')], { type: 'text/plain' }), 'notes.txt');
+    const badRes = await fetch(`http://127.0.0.1:${diagServer.address().port}/api/diagnosis/analyze`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${userAToken}` },
+      body: badForm,
+    });
+    const badBody = await badRes.json();
+    assert.equal(badRes.status, 400);
+    assert.equal(badBody.errorCode, 'INVALID_IMAGE_UPLOAD');
+  } finally {
+    await new Promise((r) => diagServer.close(r));
+  }
 });

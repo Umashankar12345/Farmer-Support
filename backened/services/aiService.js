@@ -216,11 +216,81 @@ function parseJsonObject(raw) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+function extractErrorMeta(err) {
+  const status = err?.status || err?.statusCode || err?.response?.status || null;
+  const code = err?.code || err?.response?.data?.error?.code || (status ? `HTTP_${status}` : 'PROVIDER_ERROR');
+  const retryAfterRaw = err?.response?.headers?.['retry-after'] || err?.headers?.['retry-after'];
+  const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : null;
+  return { status, code, retryAfterSec, message: err?.message || 'Unknown provider error' };
+}
+
+function isRetryableError(status, message = '') {
+  if ([429, 502, 503, 504].includes(status)) return true;
+  if (status && status >= 400 && status < 500) return false;
+  return /timeout|timed out|ECONNRESET|ETIMEDOUT|503|429|502|504/i.test(message);
+}
+
+async function runWithBoundedRetry(fn, { providerName, maxAttempts = 3, overallTimeoutMs = 25000, sleepFn } = {}) {
+  const sleep = sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const startedAt = Date.now();
+  let lastErr = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const attemptStart = Date.now();
+    try {
+      const result = await fn();
+      return { result, retryCount: attempt - 1 };
+    } catch (err) {
+      lastErr = err;
+      const meta = extractErrorMeta(err);
+      const durationMs = Date.now() - attemptStart;
+      console.warn(
+        `[aiService] Vision attempt failed | provider=${providerName} attempt=${attempt}/${maxAttempts} status=${meta.status || 'ERR'} code=${meta.code} durationMs=${durationMs} msg=${meta.message}`
+      );
+
+      const elapsed = Date.now() - startedAt;
+      if (attempt >= maxAttempts || !isRetryableError(meta.status, meta.message) || elapsed >= overallTimeoutMs) {
+        err.retryCount = attempt - 1;
+        err.errorCode = meta.code;
+        err.httpStatus = meta.status;
+        throw err;
+      }
+
+      const backoffMs =
+        meta.status === 429 && Number.isFinite(meta.retryAfterSec) && meta.retryAfterSec > 0
+          ? Math.min(meta.retryAfterSec * 1000, 5000)
+          : Math.min(300 * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 150), 3000);
+      await sleep(backoffMs);
+    }
+  }
+  throw lastErr;
+}
+
 /**
- * Analyze a crop leaf/plant image using a real vision-capable AI provider.
+ * Analyze a crop leaf/plant image using a real vision-capable AI provider with bounded retries.
  */
-async function analyzeCropImage({ imagePath, mimeType = 'image/jpeg', cropType = 'Unknown', notes = '' }) {
-  const base64Data = fs.readFileSync(imagePath).toString('base64');
+async function analyzeCropImage({
+  imagePath,
+  imageBuffer,
+  mimeType = 'image/jpeg',
+  cropType = 'Unknown',
+  notes = '',
+  customProviders = null,
+  sleepFn = null,
+  maxAttempts = 3,
+}) {
+  const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!ALLOWED_MIMES.includes(mimeType)) {
+    const err = new Error('Unsupported image MIME type. Use JPEG, PNG, or WebP.');
+    err.statusCode = 400;
+    err.errorCode = 'INVALID_IMAGE_MIME';
+    throw err;
+  }
+
+  const base64Data = imageBuffer
+    ? Buffer.from(imageBuffer).toString('base64')
+    : fs.readFileSync(imagePath).toString('base64');
+
   const prompt = [
     `Analyze this crop image (Crop type: ${cropType}${notes ? `, Notes: ${notes}` : ''}).`,
     `Return ONLY valid JSON with these exact keys:`,
@@ -237,92 +307,111 @@ async function analyzeCropImage({ imagePath, mimeType = 'image/jpeg', cropType =
   ].join('\n');
 
   const errors = [];
+  let totalRetries = 0;
+  let lastErrorCode = 'VISION_UNAVAILABLE';
 
-  // 1. Gemini Vision
-  if (isConfiguredKey(process.env.GEMINI_API_KEY)) {
-    try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite' });
-      const result = await withTimeout(
-        model.generateContent([
-          prompt,
-          { inlineData: { data: base64Data, mimeType } },
-        ]),
-        DEFAULT_TIMEOUT_MS,
-        'Gemini Vision'
-      );
-      const parsed = parseJsonObject(result.response.text());
-      return { ...parsed, provider: 'gemini' };
-    } catch (err) {
-      errors.push(`gemini-vision: ${err.message}`);
-    }
-  }
-
-  // 2. Groq Vision
-  if (isConfiguredKey(process.env.GROQ_API_KEY)) {
-    try {
-      const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-      const completion = await withTimeout(
-        groq.chat.completions.create({
-          model: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } },
-              ],
-            },
-          ],
-          temperature: 0.2,
-          max_tokens: 700,
-        }),
-        DEFAULT_TIMEOUT_MS,
-        'Groq Vision'
-      );
-      const parsed = parseJsonObject(completion.choices?.[0]?.message?.content);
-      return { ...parsed, provider: 'groq' };
-    } catch (err) {
-      errors.push(`groq-vision: ${err.message}`);
-    }
-  }
-
-  // 3. OpenAI Vision
-  if (isConfiguredKey(process.env.OPENAI_API_KEY)) {
-    try {
-      const response = await axios.post(
-        'https://api.openai.com/v1/chat/completions',
-        {
-          model: process.env.OPENAI_VISION_MODEL || 'gpt-4o-mini',
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } },
-              ],
-            },
-          ],
-          max_tokens: 700,
-        },
-        {
-          headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-          timeout: DEFAULT_TIMEOUT_MS,
+  const providers = customProviders || {
+    gemini: isConfiguredKey(process.env.GEMINI_API_KEY)
+      ? async () => {
+          const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+          const model = genAI.getGenerativeModel({ model: process.env.GEMINI_VISION_MODEL || 'gemini-3.5-flash-lite' });
+          const result = await withTimeout(
+            model.generateContent([prompt, { inlineData: { data: base64Data, mimeType } }]),
+            DEFAULT_TIMEOUT_MS,
+            'Gemini Vision'
+          );
+          return parseJsonObject(result.response.text());
         }
-      );
-      const parsed = parseJsonObject(response.data?.choices?.[0]?.message?.content);
-      return { ...parsed, provider: 'openai' };
+      : null,
+    groq:
+      isConfiguredKey(process.env.GROQ_API_KEY) && process.env.GROQ_VISION_MODEL
+        ? async () => {
+            const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+            const completion = await withTimeout(
+              groq.chat.completions.create({
+                model: process.env.GROQ_VISION_MODEL,
+                messages: [
+                  {
+                    role: 'user',
+                    content: [
+                      { type: 'text', text: prompt },
+                      { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } },
+                    ],
+                  },
+                ],
+                temperature: 0.2,
+                max_tokens: 700,
+              }),
+              DEFAULT_TIMEOUT_MS,
+              'Groq Vision'
+            );
+            return parseJsonObject(completion.choices?.[0]?.message?.content);
+          }
+        : null,
+    openai: isConfiguredKey(process.env.OPENAI_API_KEY)
+      ? async () => {
+          const response = await axios.post(
+            'https://api.openai.com/v1/chat/completions',
+            {
+              model: process.env.OPENAI_VISION_MODEL || 'gpt-4o-mini',
+              messages: [
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: prompt },
+                    { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } },
+                  ],
+                },
+              ],
+              max_tokens: 700,
+            },
+            {
+              headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+              timeout: DEFAULT_TIMEOUT_MS,
+            }
+          );
+          return parseJsonObject(response.data?.choices?.[0]?.message?.content);
+        }
+      : null,
+  };
+
+  for (const [providerName, runner] of Object.entries(providers)) {
+    if (!runner) continue;
+    try {
+      const { result, retryCount } = await runWithBoundedRetry(runner, {
+        providerName,
+        maxAttempts,
+        sleepFn,
+      });
+      return {
+        ...result,
+        provider: providerName,
+        providerUsed: providerName,
+        retryCount: totalRetries + retryCount,
+        dataSource: 'AI_GENERATED',
+      };
     } catch (err) {
-      errors.push(`openai-vision: ${err.message}`);
+      totalRetries += err.retryCount || 0;
+      lastErrorCode = err.errorCode || lastErrorCode;
+      errors.push(`${providerName}: ${err.message}`);
+      if (err.httpStatus && err.httpStatus >= 400 && err.httpStatus < 500 && err.httpStatus !== 429 && err.httpStatus !== 404) {
+        const clientErr = new Error(err.message);
+        clientErr.statusCode = err.httpStatus;
+        clientErr.errorCode = lastErrorCode;
+        clientErr.retryCount = totalRetries;
+        throw clientErr;
+      }
     }
   }
 
   const error = new Error(
     errors.length > 0
       ? `Vision AI providers failed (${errors.join('; ')})`
-      : 'No vision-capable AI provider is configured (GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY)'
+      : 'No vision-capable AI provider is configured (GEMINI_API_KEY, GROQ_VISION_MODEL, or OPENAI_API_KEY)'
   );
   error.statusCode = 503;
+  error.errorCode = lastErrorCode;
+  error.retryCount = totalRetries;
   throw error;
 }
 

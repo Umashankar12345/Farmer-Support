@@ -19,7 +19,18 @@ exports.calculateFarmROI = async (req, res) => {
         totalRevenue: 0,
         totalExpenses: 0,
         netProfit: 0,
+        kpis: {
+          totalRevenue: 0,
+          totalInputCost: 0,
+          netProfit: 0,
+          roiPercentage: '0',
+          revenueChangePercent: 0,
+          inflationRate: 0,
+        },
         cropBreakdown: [],
+        operationalCosts: [],
+        breakEven: null,
+        yoyComparison: [],
         message: 'No registered fields found. Add a farm field to calculate ROI.',
       });
     }
@@ -70,6 +81,10 @@ exports.calculateFarmROI = async (req, res) => {
     const roiPercentage = ((netProfit / totalInputCost) * 100).toFixed(0);
 
     return res.status(200).json({
+      success: true,
+      dataSource: 'DATABASE',
+      hasFields: true,
+      totalRevenue,
       kpis: {
         totalRevenue,
         totalInputCost,

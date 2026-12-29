@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Search, Bell, Globe, LogOut, LogIn, Menu, Sprout } from 'lucide-react';
 import NotificationPanel from '../Notifications/NotificationPanel';
 
 const QUICK_ROUTES = [
@@ -71,37 +72,33 @@ const Navbar = () => {
 
   return (
     <>
-      <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-4 flex-shrink-0 z-40">
-        {/* Left: Mobile menu toggle + Brand */}
+      <header className="h-16 bg-[#092B20] border-b border-[#20C997]/15 px-4 md:px-6 flex items-center justify-between gap-4 flex-shrink-0 z-40">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('toggle-mobile-sidebar'))}
-            className="md:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+            className="md:hidden p-2 rounded-lg border border-[#20C997]/25 bg-[#102C23] text-[#F4F7F2] hover:bg-[#15382B]"
             aria-label="Toggle navigation"
           >
-            ☰
+            <Menu className="w-4 h-4" />
           </button>
-          <div
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2.5 cursor-pointer"
-          >
-            <div className="w-9 h-9 rounded-lg bg-[#064E3B] text-white flex items-center justify-center font-bold text-sm tracking-tight">
-              DK
+          <div onClick={() => navigate('/')} className="flex items-center gap-2.5 cursor-pointer">
+            <div className="w-9 h-9 rounded-lg bg-[#20C997]/15 border border-[#20C997]/35 text-[#20C997] flex items-center justify-center">
+              <Sprout className="w-5 h-5" />
             </div>
             <div className="leading-tight">
-              <div className="text-sm font-bold text-slate-900 tracking-tight">
+              <div className="text-sm font-bold text-[#F4F7F2] tracking-tight font-['Manrope']">
                 Digital Krishi Officer
               </div>
-              <div className="text-[11px] font-medium text-slate-500 hidden sm:block">
-                Enterprise Farm Intelligence
+              <div className="text-[11px] font-medium text-[#A4B5AA] hidden sm:block">
+                Precision Agriculture Platform
               </div>
             </div>
           </div>
         </div>
 
-        {/* Center: Search */}
         <div className="relative flex-1 max-w-md hidden sm:block">
+          <Search className="w-3.5 h-3.5 text-[#A4B5AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
@@ -112,10 +109,10 @@ const Navbar = () => {
               setShowSearchResults(true);
             }}
             placeholder="Search modules (NDVI, Mandi, Weather, Schemes)..."
-            className="w-full h-9 pl-3.5 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#059669] focus:bg-white"
+            className="w-full h-9 pl-9 pr-3 text-xs bg-[#102C23] border border-[#20C997]/20 rounded-lg text-[#F4F7F2] placeholder-[#A4B5AA]/70 focus:outline-none focus:border-[#20C997]"
           />
           {showSearchResults && filteredRoutes.length > 0 && (
-            <div className="absolute left-0 right-0 top-11 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
+            <div className="absolute left-0 right-0 top-11 bg-[#102C23] border border-[#20C997]/25 rounded-xl shadow-2xl py-1.5 z-50">
               {filteredRoutes.map((item) => (
                 <button
                   key={item.path}
@@ -125,7 +122,7 @@ const Navbar = () => {
                     setSearch('');
                     setShowSearchResults(false);
                   }}
-                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-emerald-50 hover:text-[#064E3B]"
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#F4F7F2] hover:bg-[#15382B] hover:text-[#20C997]"
                 >
                   {item.label}
                 </button>
@@ -134,34 +131,37 @@ const Navbar = () => {
           )}
         </div>
 
-        {/* Right: Language, Notifications, Profile, Auth */}
         <div className="flex items-center gap-2.5">
-          <select
-            value={lang}
-            onChange={(e) => handleLangChange(e.target.value)}
-            aria-label="Language selector"
-            className="h-9 px-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#059669]"
-          >
-            <option value="en">EN</option>
-            <option value="hi">हिन्दी</option>
-            <option value="pa">ਪੰਜਾਬੀ</option>
-          </select>
+          <div className="relative flex items-center">
+            <Globe className="w-3.5 h-3.5 text-[#A4B5AA] absolute left-2.5 pointer-events-none" />
+            <select
+              value={lang}
+              onChange={(e) => handleLangChange(e.target.value)}
+              aria-label="Language selector"
+              className="h-9 pl-7 pr-2.5 text-xs font-semibold bg-[#102C23] border border-[#20C997]/20 rounded-lg text-[#F4F7F2] focus:outline-none focus:border-[#20C997]"
+            >
+              <option value="en">EN</option>
+              <option value="hi">हिन्दी</option>
+              <option value="pa">ਪੰਜਾਬੀ</option>
+            </select>
+          </div>
 
           <button
             type="button"
             onClick={() => setIsNotifOpen(true)}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-9 px-3 rounded-lg border border-[#20C997]/20 bg-[#102C23] text-xs font-semibold text-[#F4F7F2] hover:bg-[#15382B] inline-flex items-center gap-1.5"
           >
-            Alerts
+            <Bell className="w-3.5 h-3.5 text-[#20C997]" />
+            <span className="hidden sm:inline">Alerts</span>
           </button>
 
-          <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-200">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 text-[#064E3B] flex items-center justify-center text-xs font-bold">
+          <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[#20C997]/15">
+            <div className="w-8 h-8 rounded-full bg-[#20C997]/20 border border-[#20C997]/40 text-[#20C997] flex items-center justify-center text-xs font-bold">
               {userInfo.initials}
             </div>
             <div className="leading-tight">
-              <div className="text-xs font-semibold text-slate-900">{userInfo.name}</div>
-              <div className="text-[10px] font-medium text-slate-500">{userInfo.role}</div>
+              <div className="text-xs font-semibold text-[#F4F7F2]">{userInfo.name}</div>
+              <div className="text-[10px] font-medium text-[#A4B5AA]">{userInfo.role}</div>
             </div>
           </div>
 
@@ -172,17 +172,19 @@ const Navbar = () => {
                 localStorage.removeItem('guest_mode');
                 navigate('/login');
               }}
-              className="h-9 px-3.5 rounded-lg bg-[#059669] hover:bg-[#064E3B] text-white text-xs font-semibold transition-colors"
+              className="h-9 px-3.5 rounded-lg bg-[#20C997] hover:bg-[#18b083] text-[#071B16] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
             >
-              Sign In
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={handleLogout}
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 text-xs font-semibold transition-colors"
+              className="h-9 px-3 rounded-lg border border-[#20C997]/20 bg-[#102C23] hover:bg-[#F06B72]/15 hover:text-[#F06B72] hover:border-[#F06B72]/40 text-[#F4F7F2] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              Sign Out
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           )}
         </div>

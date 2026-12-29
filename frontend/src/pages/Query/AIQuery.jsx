@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Bot, Mic, Send, Volume2, Plus, Sparkles, RotateCcw } from 'lucide-react';
 import { queryAPI } from '../../services/api';
 import { speakText } from '../../services/speechService';
 import DataSourceBadge from '../../components/UI/DataSourceBadge';
@@ -39,6 +40,7 @@ export default function AIQuery() {
   });
 
   const [input, setInput] = useState('');
+  const [lastFailedQuery, setLastFailedQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -97,6 +99,7 @@ export default function AIQuery() {
     if (!queryText || loading) return;
 
     setError('');
+    setLastFailedQuery('');
     const nextHistory = [...messages, { role: 'user', text: queryText }];
     setMessages(nextHistory);
     setInput('');
@@ -128,6 +131,7 @@ export default function AIQuery() {
         },
       ]);
     } catch (err) {
+      setLastFailedQuery(queryText);
       setError(err.message || 'AI advisory service is currently unavailable.');
     } finally {
       setLoading(false);
@@ -144,20 +148,25 @@ export default function AIQuery() {
       },
     ];
     setMessages(initial);
+    setError('');
+    setLastFailedQuery('');
     localStorage.setItem('krishi_ai_history', JSON.stringify(initial));
   };
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            <div className="w-8 h-8 rounded-lg bg-[#20C997]/15 border border-[#20C997]/30 flex items-center justify-center text-[#20C997]">
+              <Bot className="w-4 h-4" />
+            </div>
+            <h1 className="text-xl font-bold text-[#F4F7F2] tracking-tight font-['Manrope']">
               AI Farming Assistant
             </h1>
             <DataSourceBadge source={DATA_SOURCE.AI_GENERATED} />
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#A4B5AA] mt-1">
             Grounded in ICAR & government agricultural documents via RAG vector retrieval
           </p>
         </div>
@@ -166,7 +175,7 @@ export default function AIQuery() {
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="h-9 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700"
+            className="h-9 px-3 text-xs font-semibold bg-[#102C23] border border-[#20C997]/25 rounded-lg text-[#F4F7F2]"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>{l.label}</option>
@@ -175,19 +184,20 @@ export default function AIQuery() {
           <button
             type="button"
             onClick={clearHistory}
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-9 px-3 rounded-lg border border-[#20C997]/25 bg-[#102C23] hover:bg-[#15382B] text-xs font-semibold text-[#F4F7F2] inline-flex items-center gap-1.5"
           >
-            New Session
+            <Plus className="w-3.5 h-3.5 text-[#20C997]" />
+            <span>New Session</span>
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Suggested Questions & Session Info */}
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-              Suggested Questions
+          <div className="bg-[#102C23] border border-[#20C997]/15 rounded-xl p-4 shadow-sm">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#A4B5AA] mb-3 inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#B6D96B]" />
+              <span>Suggested Questions</span>
             </h2>
             <div className="space-y-2">
               {SUGGESTED_QUESTIONS.map((q) => (
@@ -196,7 +206,7 @@ export default function AIQuery() {
                   type="button"
                   onClick={() => handleSend(q)}
                   disabled={loading}
-                  className="w-full text-left p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 text-xs text-slate-700 font-medium transition-colors disabled:opacity-50"
+                  className="w-full text-left p-2.5 rounded-lg border border-[#20C997]/15 bg-[#092B20] hover:bg-[#15382B] hover:border-[#20C997]/40 text-xs text-[#F4F7F2] font-medium transition-colors disabled:opacity-50"
                 >
                   {q}
                 </button>
@@ -204,8 +214,8 @@ export default function AIQuery() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+          <div className="bg-[#102C23] border border-[#20C997]/15 rounded-xl p-4 shadow-sm">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#A4B5AA] mb-2">
               Recent Queries ({messages.filter((m) => m.role === 'user').length})
             </h2>
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
@@ -217,7 +227,7 @@ export default function AIQuery() {
                   <div
                     key={idx}
                     onClick={() => setInput(m.text)}
-                    className="text-xs text-slate-600 truncate py-1 px-2 rounded hover:bg-slate-50 cursor-pointer"
+                    className="text-xs text-[#A4B5AA] hover:text-[#20C997] truncate py-1 px-2 rounded hover:bg-[#15382B] cursor-pointer"
                   >
                     • {m.text}
                   </div>
@@ -226,8 +236,7 @@ export default function AIQuery() {
           </div>
         </div>
 
-        {/* Right Column: Conversation Workspace */}
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col h-[calc(100vh-220px)] min-h-[420px]">
+        <div className="lg:col-span-2 bg-[#102C23] border border-[#20C997]/15 rounded-xl shadow-sm flex flex-col h-[calc(100vh-225px)] min-h-[420px]">
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4">
             {messages.map((msg, idx) => (
               <div
@@ -237,22 +246,22 @@ export default function AIQuery() {
                 <div
                   className={`max-w-[85%] rounded-xl p-4 text-xs sm:text-sm leading-relaxed ${
                     msg.role === 'user'
-                      ? 'bg-[#064E3B] text-white'
-                      : 'bg-slate-50 border border-slate-200 text-slate-800'
+                      ? 'bg-[#20C997] text-[#071B16] font-medium'
+                      : 'bg-[#092B20] border border-[#20C997]/20 text-[#F4F7F2]'
                   }`}
                 >
                   <div className="whitespace-pre-line">{msg.text}</div>
 
                   {msg.role === 'ai' && (msg.provider || (msg.sources && msg.sources.length > 0)) && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <div className="mt-3 pt-2.5 border-t border-[#20C997]/15 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A4B5AA]">
                       <div className="flex flex-wrap items-center gap-2">
                         {msg.provider && (
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold uppercase text-[10px]">
+                          <span className="px-2 py-0.5 rounded bg-[#20C997]/15 text-[#20C997] border border-[#20C997]/30 font-semibold uppercase text-[10px]">
                             Provider: {msg.provider}
                           </span>
                         )}
                         {msg.ragUsed && (
-                          <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold text-[10px]">
+                          <span className="px-2 py-0.5 rounded bg-[#B6D96B]/15 text-[#B6D96B] border border-[#B6D96B]/30 font-semibold text-[10px]">
                             RAG Grounded
                           </span>
                         )}
@@ -260,16 +269,17 @@ export default function AIQuery() {
                       <button
                         type="button"
                         onClick={() => speakText(msg.text, language)}
-                        className="text-emerald-700 font-semibold hover:underline"
+                        className="text-[#20C997] font-semibold hover:underline inline-flex items-center gap-1"
                       >
-                        Listen
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Listen</span>
                       </button>
                     </div>
                   )}
 
                   {msg.role === 'ai' && msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-2 text-[11px] text-slate-500">
-                      <strong>Sources:</strong> {msg.sources.join(' · ')}
+                    <div className="mt-2 text-[11px] text-[#A4B5AA]">
+                      <strong className="text-[#F4F7F2]">Sources:</strong> {msg.sources.join(' · ')}
                     </div>
                   )}
                 </div>
@@ -278,30 +288,42 @@ export default function AIQuery() {
 
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-500">
-                  Retrieving RAG knowledge & generating AI advisory...
+                <div className="bg-[#092B20] border border-[#20C997]/20 rounded-xl px-4 py-3 text-xs text-[#20C997] inline-flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#20C997] animate-ping" />
+                  <span>Retrieving RAG knowledge & generating AI advisory...</span>
                 </div>
               </div>
             )}
           </div>
 
           {error && (
-            <div className="mx-5 mb-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
-              {error}
+            <div className="mx-5 mb-2 p-3 rounded-lg bg-[#F06B72]/15 border border-[#F06B72]/35 text-xs text-[#F06B72] flex items-center justify-between gap-2">
+              <span>{error}</span>
+              {lastFailedQuery && (
+                <button
+                  type="button"
+                  onClick={() => handleSend(lastFailedQuery)}
+                  className="px-2.5 py-1 rounded bg-[#F06B72]/20 hover:bg-[#F06B72]/30 text-[#F4F7F2] font-semibold inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Retry</span>
+                </button>
+              )}
             </div>
           )}
 
-          <div className="p-4 border-t border-slate-200 bg-slate-50/70 flex items-center gap-2.5">
+          <div className="p-4 border-t border-[#20C997]/15 bg-[#092B20] flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleRecording}
-              className={`h-10 px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`h-10 px-3.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors ${
                 isRecording
-                  ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-[#F06B72] text-white border-[#F06B72] animate-pulse'
+                  : 'bg-[#102C23] text-[#F4F7F2] border-[#20C997]/25 hover:bg-[#15382B]'
               }`}
             >
-              {isRecording ? 'Listening...' : 'Voice'}
+              <Mic className="w-3.5 h-3.5" />
+              <span>{isRecording ? 'Listening...' : 'Voice'}</span>
             </button>
             <input
               type="text"
@@ -309,15 +331,16 @@ export default function AIQuery() {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
               placeholder="Ask about crops, irrigation, soil, pests, or schemes..."
-              className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#059669]"
+              className="flex-1 h-10 px-3.5 text-xs sm:text-sm bg-[#102C23] border border-[#20C997]/25 rounded-lg text-[#F4F7F2] focus:outline-none focus:border-[#20C997]"
             />
             <button
               type="button"
               onClick={() => handleSend()}
               disabled={loading || !input.trim()}
-              className="h-10 px-5 rounded-lg bg-[#059669] hover:bg-[#064E3B] text-white text-xs font-semibold disabled:opacity-50 transition-colors"
+              className="h-10 px-5 rounded-lg bg-[#20C997] hover:bg-[#18b083] text-[#071B16] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
             >
-              Send
+              <Send className="w-3.5 h-3.5" />
+              <span>Send</span>
             </button>
           </div>
         </div>

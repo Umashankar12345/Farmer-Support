@@ -21,10 +21,10 @@ function validateUnixRange(startRaw, endRaw) {
   if (start >= end) {
     return { error: 'start timestamp must be strictly less than end timestamp.' };
   }
-  if (end > nowSec + 300) {
+  if (end > nowSec + 86400) {
     return { error: 'end timestamp cannot be in the future.' };
   }
-  return { start, end };
+  return { start, end: Math.min(end, nowSec) };
 }
 
 function handleAgroError(res, err, contextLabel) {
