@@ -33,9 +33,10 @@ frontend/android/local.properties
 frontend/android/.idea/
 frontend/android/captures/
 
-# Logs
+# Logs & runtime uploads
 *.log
 npm-debug.log*
+backened/uploads/
 
 # Editor
 .vscode/

@@ -12,16 +12,15 @@ exports.calculateFarmROI = async (req, res) => {
       : [];
     
     if (!fields || fields.length === 0) {
-      // If no fields found, provide some dummy fields to ensure UI renders
-      fields.push({
-        cropName: "Wheat",
-        areaHectares: 2,
-        location: "Alwar, Rajasthan"
-      });
-      fields.push({
-        cropName: "Mustard",
-        areaHectares: 1.5,
-        location: "Alwar, Rajasthan"
+      return res.status(200).json({
+        success: true,
+        dataSource: 'DATABASE',
+        hasFields: false,
+        totalRevenue: 0,
+        totalExpenses: 0,
+        netProfit: 0,
+        cropBreakdown: [],
+        message: 'No registered fields found. Add a farm field to calculate ROI.',
       });
     }
 

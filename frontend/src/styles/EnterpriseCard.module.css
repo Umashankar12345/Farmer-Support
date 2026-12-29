@@ -1,0 +1,12 @@
+/* 6. CSS Modules — Component-scoped styling in React */
+.moduleCard {
+  background: var(--dk-surface, #ffffff);
+  border: 1px solid var(--dk-border, rgba(22, 163, 74, 0.22));
+  border-radius: 1rem;
+  padding: 1rem;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.moduleCard:hover {
+  transform: translateY(-2px);
+}

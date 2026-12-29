@@ -50,6 +50,7 @@ export async function fetchLiveWeatherData(stateName = "Punjab", districtName = 
 
     const parsed = {
       isLive: true,
+      dataSource: 'LIVE_API',
       lastUpdated: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       timestamp: Date.now(),
       station: coords.label || `${districtName || stateName} Agromet Station`,
@@ -75,7 +76,7 @@ export async function fetchLiveWeatherData(stateName = "Punjab", districtName = 
         const rainProb = data.daily.precipitation_probability_max[idx] || 0;
 
         return {
-          dateStr: `${d.getDate()} Oct`,
+          dateStr: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
           day: {
             en: dayNames.en[dayIdx],
             pa: dayNames.pa[dayIdx],
@@ -104,6 +105,7 @@ export async function fetchLiveWeatherData(stateName = "Punjab", districtName = 
       try {
         const parsed = JSON.parse(cached);
         parsed.isLive = false;
+        parsed.dataSource = 'CACHED_API';
         return parsed;
       } catch (e) {}
     }

@@ -63,6 +63,8 @@ const OFFICIAL_SCHEMES = [
 router.get('/', verifyJWT, async (req, res) => {
   res.json({
     success: true,
+    dataSource: 'STATIC_REFERENCE',
+    disclaimer: 'Curated reference data from official government portals. Verify final deadlines on official portals.',
     schemes: OFFICIAL_SCHEMES,
     enrolled: OFFICIAL_SCHEMES.slice(0, 1).map((s) => ({
       id: s.id,

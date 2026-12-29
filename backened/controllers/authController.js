@@ -3,8 +3,8 @@ const Visitor = require('../models/Visitor');
 const jwt = require('jsonwebtoken');
 
 // Generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'secret_key', {
+const generateToken = (id, role = 'Farmer') => {
+  return jwt.sign({ id, role }, process.env.JWT_SECRET || 'secret_key', {
     expiresIn: '30d'
   });
 };
@@ -78,8 +78,14 @@ exports.verifyOTP = async (req, res) => {
   }
 };
 
-// Simulated Google Login for demo
+// Simulated Google Login (disabled in production unless OAuth or ALLOW_DEMO_OAUTH=true is configured)
 exports.googleLoginSim = async (req, res) => {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_OAUTH !== 'true') {
+    return res.status(501).json({
+      success: false,
+      error: 'Google OAuth is not configured on this server. Please sign in with email and password.',
+    });
+  }
   try {
     const {
       email = `google_${Date.now()}@farmer.support`,
@@ -103,7 +109,8 @@ exports.googleLoginSim = async (req, res) => {
 
     res.json({
       success: true,
-      token: generateToken(user._id),
+      dataSource: 'DEMO_ONLY',
+      token: generateToken(user._id, user.role),
       user: {
         id: user._id,
         firstName: user.firstName,
@@ -124,8 +131,14 @@ exports.googleLoginSim = async (req, res) => {
   }
 };
 
-// Simulated GitHub Login for demo & oauth
+// Simulated GitHub Login (disabled in production unless OAuth or ALLOW_DEMO_OAUTH=true is configured)
 exports.githubLoginSim = async (req, res) => {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_OAUTH !== 'true') {
+    return res.status(501).json({
+      success: false,
+      error: 'GitHub OAuth is not configured on this server. Please sign in with email and password.',
+    });
+  }
   try {
     const { 
       email = `github_${Date.now()}@farmer.support`, 
@@ -149,7 +162,8 @@ exports.githubLoginSim = async (req, res) => {
 
     res.json({
       success: true,
-      token: generateToken(user._id),
+      dataSource: 'DEMO_ONLY',
+      token: generateToken(user._id, user.role),
       user: {
         id: user._id,
         firstName: user.firstName,
@@ -227,7 +241,7 @@ exports.register = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      token: generateToken(user._id),
+      token: generateToken(user._id, user.role),
       user: {
         id: user._id,
         firstName: user.firstName,
@@ -274,7 +288,7 @@ exports.login = async (req, res) => {
 
     res.json({
       success: true,
-      token: generateToken(user._id),
+      token: generateToken(user._id, user.role),
       user: {
         id: user._id,
         firstName: user.firstName,

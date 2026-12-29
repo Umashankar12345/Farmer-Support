@@ -1,0 +1,296 @@
+/* ==========================================================================
+   Digital Krishi Officer — Enterprise CSS Architecture (Items 1-50)
+   ========================================================================== */
+
+/* 9. @layer Cascade Layers — deterministic precedence */
+@layer dk.tokens, dk.base, dk.layout, dk.components, dk.utilities;
+
+/* 5, 38, 39, 43. CSS Variables, oklch(), color-mix(), light-dark() */
+@layer dk.tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* 39. Perceptually uniform oklch() palette */
+    --dk-brand: oklch(52% 0.16 148);
+    --dk-brand-strong: oklch(40% 0.14 148);
+    /* 38. Dynamic color-mix() tokens */
+    --dk-brand-soft: color-mix(in oklch, var(--dk-brand) 16%, white);
+    --dk-surface-tint: color-mix(in oklch, var(--dk-brand) 6%, transparent);
+
+    /* 43. Theme-aware light-dark() values */
+    --dk-surface: light-dark(#ffffff, #0f1f15);
+    --dk-text: light-dark(#0a1f10, #e7f6ec);
+    --dk-border: light-dark(rgba(22, 163, 74, 0.22), rgba(74, 222, 128, 0.24));
+
+    /* 16. Fluid typography & spacing via clamp() */
+    --dk-text-fluid: clamp(0.875rem, 0.8rem + 0.35vw, 1.05rem);
+    --dk-heading-fluid: clamp(1.25rem, 1.05rem + 1vw, 1.85rem);
+    --dk-space-fluid: clamp(0.75rem, 0.5rem + 1vw, 1.5rem);
+    --dk-radius: 1rem;
+  }
+
+  /* 42. Automatic dark mode via prefers-color-scheme */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --dk-brand-soft: color-mix(in oklch, var(--dk-brand) 22%, #0b1a10);
+    }
+  }
+}
+
+/* 1, 2, 3, 4. Box Model, Specificity, Cascade & Inheritance */
+@layer dk.base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .dk-theme-scope {
+    font-family: inherit;
+    font-size: var(--dk-text-fluid);
+    color: var(--dk-text);
+    line-height: 1.5;
+  }
+
+  /* 25. Keyboard accessibility via :focus-visible */
+  :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--dk-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* 11-20. Flexbox, Grid, Subgrid, Container Queries, Logical Props, Positioning */
+@layer dk.layout {
+  /* 11. Flexbox toolbar */
+  .dk-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dk-space-fluid);
+  }
+
+  /* 12. Responsive CSS Grid with min()/max()/calc() (#17) */
+  .dk-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: max(0.75rem, calc(var(--dk-space-fluid) * 0.9));
+    container-type: inline-size; /* 15. Container Queries */
+    container-name: dk-grid;
+  }
+
+  /* 13. CSS Subgrid for aligned multi-card rows */
+  @supports (grid-template-rows: subgrid) {
+    .dk-subgrid-card {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 3;
+    }
+  }
+
+  /* 15. Container Query */
+  @container dk-grid (min-width: 640px) {
+    .dk-card__body {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  /* 14. Media Query */
+  @media (max-width: 767px) {
+    .dk-toolbar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  /* 18. CSS Logical Properties */
+  .dk-logical-box {
+    margin-block: 0.75rem;
+    padding-inline: 1rem;
+    padding-block: 0.75rem;
+    border-inline-start: 4px solid var(--dk-brand);
+  }
+
+  /* 19. aspect-ratio */
+  .dk-media-frame {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--dk-radius);
+  }
+
+  /* 20. Sticky & Fixed positioning */
+  .dk-sticky-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 20;
+  }
+
+  .dk-floating-control {
+    position: fixed;
+    inset-block-end: 1.25rem;
+    inset-inline-end: 1.25rem;
+    z-index: 40;
+  }
+
+  /* 47. Scroll Snap carousel */
+  .dk-snap-row {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1rem;
+  }
+  .dk-snap-row > * {
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+  }
+}
+
+/* 7, 8, 21-40. BEM, Nesting, Advanced Selectors, Visuals & Animations */
+@layer dk.components {
+  /* 7. BEM Methodology + 8. Native CSS Nesting */
+  .dk-card {
+    background: var(--dk-surface);
+    border: 1px solid var(--dk-border);
+    border-radius: var(--dk-radius);
+    padding: var(--dk-space-fluid);
+    /* 31. CSS Transitions + 46. will-change */
+    transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+    /* 45. CSS Containment */
+    contain: layout style;
+
+    &:hover {
+      transform: translateY(-2px); /* 33. Transform */
+      will-change: transform;
+    }
+
+    & .dk-card__header {
+      font-size: var(--dk-heading-fluid);
+      font-weight: 800;
+      margin-block-end: 0.5rem;
+    }
+
+    /* 21. :has() parent styling based on child state */
+    &:has([aria-invalid="true"]),
+    &:has(.dk-error) {
+      border-color: oklch(58% 0.22 25);
+    }
+
+    /* 26. :focus-within interactive container */
+    &:focus-within {
+      box-shadow: 0 0 0 3px var(--dk-brand-soft);
+    }
+  }
+
+  .dk-card--glass {
+    /* 35. Glassmorphism via backdrop-filter + 29. @supports */
+    @supports (backdrop-filter: blur(12px)) {
+      background: color-mix(in oklch, var(--dk-surface) 78%, transparent);
+      backdrop-filter: blur(12px) saturate(130%);
+    }
+  }
+
+  /* 22, 23, 24, 27, 28, 30. :is(), :where(), :not(), Attribute Selectors & Pseudo-elements */
+  :is(.dk-form, form) :where(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+    border-radius: 0.75rem;
+  }
+
+  [data-status="active"]::before {
+    content: "● ";
+    color: var(--dk-brand);
+  }
+
+  [aria-invalid="true"] {
+    border-color: oklch(58% 0.22 25);
+  }
+
+  /* 34. CSS Filter Effects */
+  .dk-img-enhanced {
+    filter: contrast(1.03) saturate(1.06);
+  }
+
+  /* 36. conic-gradient() circular progress indicator */
+  .dk-progress-ring {
+    --pct: 75%;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: conic-gradient(var(--dk-brand) var(--pct), var(--dk-brand-soft) 0);
+    display: grid;
+    place-items: center;
+  }
+
+  /* 37. radial-gradient() dashboard backdrop */
+  .dk-radial-backdrop {
+    background-image: radial-gradient(circle at 18% 20%, var(--dk-brand-soft), transparent 55%);
+  }
+
+  /* 40. clip-path & mask-image */
+  .dk-clipped-badge {
+    clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%);
+  }
+
+  /* 32. Keyframe Animations */
+  @keyframes dk-pulse-ring {
+    0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--dk-brand) 45%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+  .dk-pulse {
+    animation: dk-pulse-ring 1.8s infinite;
+  }
+}
+
+/* 41, 44, 48, 49, 50. Accessibility, Performance, View Transitions, Scroll-Driven & Anchor */
+@layer dk.utilities {
+  /* 44. content-visibility for large sections */
+  .dk-lazy-section {
+    content-visibility: auto;
+    contain-intrinsic-size: 320px;
+  }
+
+  /* 41. Reduced motion accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* 48. View Transitions API */
+  @supports (view-transition-name: root) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation-duration: 200ms;
+    }
+  }
+
+  /* 49. Scroll-driven Animations */
+  @supports (animation-timeline: view()) {
+    .dk-scroll-reveal {
+      animation: dk-fade-slide linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 28%;
+    }
+    @keyframes dk-fade-slide {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
+
+  /* 50. CSS Anchor Positioning */
+  @supports (anchor-name: --dk-anchor) {
+    .dk-anchor-trigger {
+      anchor-name: --dk-anchor;
+    }
+    .dk-anchor-popover {
+      position: fixed;
+      position-anchor: --dk-anchor;
+      inset-block-start: anchor(bottom);
+      inset-inline-start: anchor(left);
+    }
+  }
+}

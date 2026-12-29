@@ -1,0 +1,29 @@
+// 10. SCSS / Sass Architecture for Digital Krishi Officer
+$dk-statuses: (
+  success: #16a34a,
+  warning: #d97706,
+  danger: #dc2626,
+  info: #0284c7
+);
+
+@mixin dk-pill($color) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.65rem;
+  padding-block: 0.2rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: $color;
+  background-color: rgba($color, 0.12);
+  border: 1px solid rgba($color, 0.28);
+}
+
+.dk-badge {
+  @each $name, $hex in $dk-statuses {
+    &--#{$name} {
+      @include dk-pill($hex);
+    }
+  }
+}

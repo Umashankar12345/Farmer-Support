@@ -1052,23 +1052,31 @@ export default function DigitalKrishiDashboard() {
             {userFarms && userFarms.length > 0 ? (
               <div className="space-y-4">
                 {userFarms.map((farm, idx) => {
-                  const healthScore = farm.ndvi ? Math.round(farm.ndvi * 100) : 88;
+                  const hasRealNdvi = typeof farm.ndvi === 'number' && !Number.isNaN(farm.ndvi);
+                  const healthScore = hasRealNdvi ? Math.round(farm.ndvi * 100) : null;
                   return (
                     <div key={idx} className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                       <div className="flex justify-between items-center text-sm sm:text-base font-bold text-slate-900 mb-1.5">
                         <div className="flex items-center gap-2">
-                          <span className="font-extrabold">{farm.name || `Field ${idx + 1}`}</span>
+                          <span className="font-extrabold">{farm.name || farm.fieldName || `Field ${idx + 1}`}</span>
                           <span className="text-slate-400">•</span>
-                          <span className="text-slate-600 text-xs">{farm.crop || "Paddy"} ({farm.area || 3} Acres)</span>
+                          <span className="text-slate-600 text-xs">{farm.crop || farm.cropName || "Crop"} ({farm.area || farm.areaHectares || "—"})</span>
                         </div>
-                        <span className="font-black text-emerald-700">
-                          NDVI {healthScore / 100} ({healthScore}%)
-                        </span>
+                        {hasRealNdvi ? (
+                          <span className="font-black text-emerald-700">
+                            NDVI {(healthScore / 100).toFixed(2)} ({healthScore}%)
+                            {farm.ndviDate ? ` · ${farm.ndviDate}` : ''}
+                          </span>
+                        ) : (
+                          <span className="font-bold text-xs text-slate-500">
+                            Satellite data unavailable
+                          </span>
+                        )}
                       </div>
                       <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-emerald-500 transition-all duration-700 ease-out"
-                          style={{ width: `${healthScore}%` }}
+                          className={`h-full transition-all duration-700 ease-out ${hasRealNdvi ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                          style={{ width: `${hasRealNdvi ? healthScore : 0}%` }}
                         ></div>
                       </div>
                     </div>

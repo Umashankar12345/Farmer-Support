@@ -47,17 +47,20 @@ const DEMO_POSTS = [
 
 const CommunityFeed = () => {
   const [showForm, setShowForm] = useState(false);
-  const [posts, setPosts] = useState(DEMO_POSTS);
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const loadComments = async () => {
       try {
+        setLoading(true);
         const data = await commentAPI.getComments();
-        if (data && data.length > 0) {
+        if (Array.isArray(data)) {
           const livePosts = data.map(c => ({
             id: c._id,
             name: c.userName || 'Anonymous Farmer',
-            meta: `Real User · ${new Date(c.createdAt).toLocaleDateString()}`,
+            meta: `Verified User · ${new Date(c.createdAt).toLocaleDateString('en-IN')}`,
             tag: '💬 Discussion',
             body: `"${c.content}"`,
             av: (c.userName || 'A')[0].toUpperCase(),
@@ -65,11 +68,13 @@ const CommunityFeed = () => {
             likes: c.rating || 0,
             liked: false
           }));
-          // Merge real backend posts with demo rich posts
-          setPosts([...livePosts, ...DEMO_POSTS]);
+          setPosts(livePosts);
         }
       } catch (err) {
-        console.warn('Failed to load live comments, using demo feed');
+        setError(err.message || 'Unable to load community posts.');
+        setPosts([]);
+      } finally {
+        setLoading(false);
       }
     };
     loadComments();

@@ -16,20 +16,45 @@ const FALLBACK_MANDI_DATA = [
   { commodity: "Coffee", variety: "Arabica", state: "Karnataka", district: "Chikkamagaluru", market: "Chikkamagaluru", modalPrice: 9500, minPrice: 9200, maxPrice: 9800, change: "+0.5%", trend: "up", date: "2026-07-30" }
 ];
 
-exports.fetchMandiPricesInternal = async (search = "", state = "") => {
+exports.fetchLiveMandiRecords = async (search = "", state = "", { maxRetries = 1, timeoutMs = 8000 } = {}) => {
   const API_KEY = process.env.DATA_GOV_API_KEY || process.env.DATA_GOV_IN_API_KEY;
   const RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
 
-  if (API_KEY) {
+  if (!API_KEY) {
+    throw new Error("DATA_GOV_IN_API_KEY is not configured");
+  }
+
+  const params = { "api-key": API_KEY, format: "json", limit: 50 };
+  if (state) params["filters[state]"] = state;
+  if (search) params["filters[commodity]"] = search;
+
+  let lastError = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const url = `https://api.data.gov.in/resource/${RESOURCE_ID}?api-key=${API_KEY}&format=json&limit=50`;
-      const response = await axios.get(url, { timeout: 6000 });
-      if (response.data && response.data.records) {
+      const response = await axios.get(`https://api.data.gov.in/resource/${RESOURCE_ID}`, {
+        params,
+        timeout: timeoutMs,
+      });
+      if (response.data && Array.isArray(response.data.records)) {
         return response.data.records;
       }
+      throw new Error("Unexpected response format from data.gov.in");
     } catch (err) {
-      console.error("[marketController] API Fetch Error:", err.message);
+      lastError = err;
+      const status = err.response?.status;
+      if (status && status >= 400 && status < 500 && status !== 429) {
+        break; // Do not retry client errors
+      }
     }
+  }
+  throw lastError || new Error("data.gov.in request failed");
+};
+
+exports.fetchMandiPricesInternal = async (search = "", state = "") => {
+  try {
+    return await exports.fetchLiveMandiRecords(search, state);
+  } catch (err) {
+    console.error("[marketController] API Fetch Error:", err.message);
   }
 
   let records = [...FALLBACK_MANDI_DATA];
