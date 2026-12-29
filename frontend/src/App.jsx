@@ -28,14 +28,28 @@ import OnboardingJourney from './pages/Features/OnboardingJourney';
 import OfflineMode from './pages/Features/OfflineMode';
 import DiseaseDetectorPage from './pages/Disease/DiseaseDetectorPage';
 import FarmDashboard from './pages/MyFarm/FarmDashboard';
+import ExpenseTracker from './pages/MyFarm/components/ExpenseTracker';
 import MarketAdvisorPrototype from './pages/Features/MarketAdvisorPrototype';
 import WelcomePage from './pages/Welcome/WelcomePage';
 import RoleSelectionPage from './pages/Welcome/RoleSelectionPage';
 
-const ProtectedRoute = ({ children }) => {
+const getCurrentRole = () => {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    return user.role || localStorage.getItem('user_role') || 'Farmer';
+  } catch {
+    return 'Farmer';
+  }
+};
+
+const ProtectedRoute = ({ children, allowedRoles = null }) => {
   const token = localStorage.getItem('token');
   const isGuest = localStorage.getItem('guest_mode') === 'true';
-  return (token || isGuest) ? (
+  if (!token && !isGuest) return <Navigate to="/welcome" />;
+  if (allowedRoles && !allowedRoles.includes(getCurrentRole())) {
+    return <Navigate to="/" replace />;
+  }
+  return (
     <div className="saas-shell">
       <Navbar />
       <div className="saas-body">
@@ -46,7 +60,7 @@ const ProtectedRoute = ({ children }) => {
       </div>
       <PerformanceTicker />
     </div>
-  ) : <Navigate to="/welcome" />;
+  );
 };
 
 function App() {
@@ -81,7 +95,8 @@ function App() {
         <Route path="/pest" element={<ProtectedRoute><PestAlertPage /></ProtectedRoute>} />
         <Route path="/disease" element={<ProtectedRoute><DiseaseDetectorPage /></ProtectedRoute>} />
         <Route path="/support" element={<ProtectedRoute><SupportPage /></ProtectedRoute>} />
-        <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+        <Route path="/expenses" element={<ProtectedRoute><div className="max-w-5xl mx-auto p-4 sm:p-6"><ExpenseTracker /></div></ProtectedRoute>} />
+        <Route path="/admin" element={<ProtectedRoute allowedRoles={['Officer', 'Admin', 'Expert']}><AdminDashboard /></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

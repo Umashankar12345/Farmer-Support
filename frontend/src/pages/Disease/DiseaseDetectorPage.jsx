@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DiseaseDetector from '../Query/components/DiseaseDetector';
 
 export default function DiseaseDetectorPage() {
+  const navigate = useNavigate();
   const [history, setHistory] = useState([]);
+  const [activeAlertsCount, setActiveAlertsCount] = useState(null);
   const API_BASE = import.meta.env.VITE_API_URL || '';
 
   useEffect(() => {
     fetchHistory();
+    fetch('/api/pest-alerts')
+      .then((r) => r.json())
+      .then((d) => setActiveAlertsCount(Array.isArray(d.alerts) ? d.alerts.length : 0))
+      .catch(() => setActiveAlertsCount(0));
   }, []);
 
   const fetchHistory = async () => {
@@ -56,10 +63,14 @@ export default function DiseaseDetectorPage() {
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-[11px] font-bold text-gray-500 uppercase">Nearby Outbreaks</span>
-                  <span className="px-2 py-1 bg-red-50 text-red-600 text-[9px] font-black rounded">3 ACTIVE</span>
+                  <span className="px-2 py-1 bg-red-50 text-red-600 text-[9px] font-black rounded">
+                    {activeAlertsCount === null ? '...' : `${activeAlertsCount} ACTIVE`}
+                  </span>
                 </div>
                 <p className="text-[11px] text-gray-500 font-bold leading-relaxed">
-                  Wheat Rust reported in 2 farms within 15km. Increase monitoring frequency to twice daily.
+                  {activeAlertsCount > 0
+                    ? `${activeAlertsCount} regional pest/disease alert(s) logged in MongoDB. Review Pest Alerts for details.`
+                    : 'No active regional pest outbreaks recorded in the database.'}
                 </p>
               </div>
             </div>
@@ -104,7 +115,13 @@ export default function DiseaseDetectorPage() {
           <div className="bg-gradient-to-br from-green-600 to-green-800 p-8 rounded-3xl text-white shadow-xl">
             <h4 className="font-black mb-3">AI Expert Assist</h4>
             <p className="text-[11px] opacity-80 font-medium mb-6 leading-relaxed">Need more details? Send your diagnosis to a human officer for manual verification.</p>
-            <button className="w-full bg-white/20 backdrop-blur-md text-white py-4 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-white/30 transition-all">Connect to Officer</button>
+            <button
+              type="button"
+              onClick={() => navigate('/support')}
+              className="w-full bg-white/20 backdrop-blur-md text-white py-4 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-white/30 transition-all"
+            >
+              Connect to Officer
+            </button>
           </div>
         </div>
 

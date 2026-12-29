@@ -1,9 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const visitorController = require('../controllers/visitorController');
-const { verifyJWT } = require('../middleware/auth');
+const { verifyJWT, requireRole } = require('../middleware/auth');
 
-// In a real app, you'd check for an 'Admin' role here
-router.get('/', verifyJWT, visitorController.getAllVisitors);
+router.get('/', verifyJWT, requireRole(['Officer', 'Admin', 'Expert']), visitorController.getAllVisitors);
 
 module.exports = router;

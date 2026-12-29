@@ -227,15 +227,15 @@ const YieldPrediction = () => {
             <div style={{display:'flex', flexDirection:'column', gap:'12px'}}>
               <div className="scard" style={{cursor:'default'}}>
                 <div className="scard-top-bar" style={{background:'#22c55e'}}></div>
-                <div className="scard-row"><div className="scard-ic" style={{background:'#dcfce7'}}>🌾</div><span className="f-badge bg">AI Forecast</span></div>
-                <div className="scard-val">{predictionData.predictedTotalYield} T</div>
+                <div className="scard-row"><div className="scard-ic" style={{background:'rgba(32,201,151,0.16)'}}>🌾</div><span className="f-badge bg">AI Forecast</span></div>
+                <div className="scard-val">{predictionData.predictedTotalYield != null ? `${predictionData.predictedTotalYield} T` : 'Unavailable'}</div>
                 <div className="scard-lbl">{predictionData.cropName} ({predictionData.area}Ha)</div>
-                <div className="scard-sub" style={{color:'#16a34a'}}>Based on history + weather</div>
+                <div className="scard-sub" style={{color:'#20C997'}}>{predictionData.predictedTotalYield != null ? 'Based on history + weather' : 'Log harvest data to forecast'}</div>
               </div>
               <div className="scard" style={{cursor:'default'}}>
                 <div className="scard-top-bar" style={{background:'#1d4ed8'}}></div>
-                <div className="scard-row"><div className="scard-ic" style={{background:'#dbeafe'}}>📊</div><span className="f-badge bb">Avg</span></div>
-                <div className="scard-val">{predictionData.districtAvgTotal} T</div>
+                <div className="scard-row"><div className="scard-ic" style={{background:'rgba(96,165,250,0.16)'}}>📊</div><span className="f-badge bb">Avg</span></div>
+                <div className="scard-val">{predictionData.districtAvgTotal != null ? `${predictionData.districtAvgTotal} T` : 'Unavailable'}</div>
                 <div className="scard-lbl">District Average</div>
                 <div className="scard-sub" style={{color:'var(--muted)'}}>For {predictionData.area}Ha area</div>
               </div>

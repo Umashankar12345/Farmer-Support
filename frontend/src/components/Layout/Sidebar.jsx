@@ -86,7 +86,7 @@ const Sidebar = () => {
     {
       title: 'FINANCIAL MANAGEMENT',
       items: [
-        { label: 'Expense Tracking', path: '/farms?section=expenses', icon: Wallet },
+        { label: 'Expense Tracking', path: '/expenses', icon: Wallet },
         { label: 'Farm ROI', path: '/roi', icon: Calculator },
         { label: 'Financial Analytics', path: '/analytics', icon: BarChart3 },
       ],
