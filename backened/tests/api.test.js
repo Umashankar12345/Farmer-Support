@@ -244,7 +244,8 @@ test('5. Satellite NDVI Validation, Cross-User Isolation & Missing Key 503', asy
       coordinates: [[[76.61, 27.55], [76.62, 27.55], [76.62, 27.56], [76.61, 27.56], [76.61, 27.55]]],
     }),
   });
-  assert.equal(polyReg.status, 503);
+  const expectedPolyStatus = process.env.AGROMONITORING_API_KEY ? 201 : 503;
+  assert.equal(polyReg.status, expectedPolyStatus);
 });
 
 test('6. Offline Sync Deduplication, Upload Validation & API 404 JSON', async () => {

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const Field = require('../models/Field');
 
 const AGRO_BASE_URL = 'https://api.agromonitoring.com/agro/1.0';
-const AGRO_TIMEOUT_MS = 12000;
+const AGRO_TIMEOUT_MS = 25000;
 
 function getAgroApiKey() {
   const key = process.env.AGROMONITORING_API_KEY;
@@ -192,7 +192,7 @@ exports.getNdviData = async (req, res) => {
       .map((item) => ({
         dt: item.dt,
         date: item.dt ? new Date(item.dt * 1000).toISOString() : null,
-        source: item.source,
+        source: item.source || item.type || null,
         zoom: item.zoom,
         dc: item.dc,
         cl: item.cl,
